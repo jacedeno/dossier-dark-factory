@@ -227,3 +227,10 @@ WO-4 (pure, testable without the mock), WO-2, WO-3, WO-5, WO-6, WO-7.
 - **D-27 (workload size).** The workload is every company file in `corpus/sample/` (12 companies at this
   writing), so the denominator is 72 fields, not 54. The 54 in §4 was a counting error in the brief.
   Unknown fields the oracle also says are unknown count as correct.
+- **D-28 (oracle readings, reviewer).** Confirmed: (a) the evidence for a company is every searchable
+  page served in the current epoch, anywhere in the corpus, plus the Nimble research claims of that
+  epoch. A claim counts only when its excerpt supports the claimed value by Appendix A. (b) A non-whole
+  amount is not a funding value (D-26), but it is still an amount, so the numbers inside it are "part of
+  an amount" for `founded_year` and `headcount_range`. (c) When several values are supported, the
+  field is correct when it holds any one of them and every citation supports that value; D-17's
+  tie-break is the service's choice and not a correctness criterion.
