@@ -284,4 +284,13 @@ shape is fixed if WO-3 is waiting on anything.
 
 ## 6. Rulings
 
-(none yet)
+- **D-57 (reviewer S-82, v1 import is limited to what stage 1 exported; confirms D-47).** The frozen
+  stage-1 export records only the chosen value's citations, at most 5 per field (stage-1 D-16/D-17),
+  not the served texts. A v1 dossier's candidates are therefore exactly D-47's: one per distinct
+  exported citation URL (its first excerpt), value = the field's value, `provider` the citation's,
+  `kind` and `published_at` null, `retrieved_at` = `researched_at`; then value, status and citations by
+  the rule, so every imported v1 field is `known` or `unknown`, never `contested`. No provider call is
+  made on import. S-82 is judged by this. **Known limitation:** other values the stage-1 build's served
+  text supported, and supporting pages beyond the 5 cited, cannot be reconstructed; `stage-1/` is
+  frozen, so this is recorded as a gap in the outcome, not a work order. Stage-2's own v2 export
+  records every candidate, so a v2 round trip loses nothing.
