@@ -1,4 +1,4 @@
-"""Unauthenticated control endpoints: health, reset and clock (stage-1.md §3.2 to §3.4)."""
+"""Unauthenticated control endpoints: health, reset, clock, export and import (stage-1.md §3.2 to §3.4, §10)."""
 
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from app.clock import Clock, parse_timestamp
 from app.http import empty_response, json_response, malformed, read_json_object, validation
 from app.passwords import hash_passwords
 from app.state import Service, State, User, email_key
-from app.transfer import export_document, import_document
+from app.transfer import carry_over_tokens, export_document, import_document
 
 
 async def health(request: Request) -> Response:
@@ -78,6 +78,7 @@ async def import_state(request: Request) -> Response:
     body = await read_json_object(request)
     state = import_document(body)
     service: Service = request.app.state.service
+    carry_over_tokens(service.state, state)  # browsers signed in before the upgrade stay signed in
     service.replace(state)
     return empty_response()
 

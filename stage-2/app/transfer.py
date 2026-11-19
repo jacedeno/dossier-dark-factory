@@ -1,24 +1,36 @@
-"""State export and import (stage-1.md §10, decision D-22).
+"""State export and import (stage-1.md §10; stage-2.md "Existing clients after an upgrade"; decisions D-22,
+D-47).
 
 The exported ``state`` object is this service's own format: users with their password hashes, bearer
-tokens, dossiers as of their last completed build, and completed idempotent requests. Import checks
-every part of it and builds a fresh :class:`State`, so an invalid payload changes nothing.
+tokens, dossiers as of their last completed build with every field's candidates, and completed
+idempotent requests. Import takes this format (version 2) and the stage-1 service's (version 1, fields
+without candidates). Import checks every part of the payload and builds a fresh :class:`State`, so an
+invalid payload changes nothing.
+
+Imported fields are always derived again from their candidates by the selection rule. A version-1
+field's candidates are its exported citations, the served text the stage-1 export records: one per
+distinct citation URL (its first excerpt), with the field's value and the citation's provider, no kind
+and no publication time, retrieved at the dossier's ``researched_at``.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
+from app.candidates import Candidate, decide_fields
 from app.clock import parse_timestamp
 from app.domains import normalise_domain
 from app.http import ApiError, validation
+from app.pages import KINDS, parse_published
 from app.passwords import is_valid_hash
-from app.state import Dossier, IdempotentRecord, State, User, email_key, unknown_fields
+from app.state import Dossier, IdempotentRecord, State, User, email_key
 from app.support import FIELDS
 
 TRACK = "dossier"
-FORMAT_VERSION = 1
+FORMAT_VERSION = 2
+IMPORTED_VERSIONS = (1, 2)
 COMPLETED_STATES = ("ready", "failed")
+INTEGER_FIELDS = ("founded_year", "funding_total")
 
 
 def export_document(state: State) -> dict[str, Any]:
@@ -83,23 +95,47 @@ def _is_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
-def _check_field(name: str, field: Any) -> dict[str, Any]:
+def _check_value(name: str, value: Any) -> None:
+    _require(_is_int(value) if name in INTEGER_FIELDS else isinstance(value, str), f"field {name} has a wrong value type")
+
+
+def _v1_candidates(name: str, field: Any, retrieved_at: Any) -> list[Candidate]:
+    """A stage-1 field's candidates: one per distinct citation URL, as the module docstring says."""
     field = _object(field, f"field {name}")
     status, value, citations = field.get("status"), field.get("value"), _list(field.get("citations"), "citations")
     if status == "unknown":
         _require(value is None and citations == [], f"unknown field {name} must have no value or citations")
-    else:
-        _require(status == "known" and citations, f"field {name} must be known with citations or unknown")
-        expected_int = name in ("founded_year", "funding_total")
-        _require(_is_int(value) if expected_int else isinstance(value, str), f"field {name} has a wrong value type")
-        for citation in citations:
-            citation = _object(citation, "citation")
-            for key in ("url", "excerpt", "provider"):
-                _string(citation, key, "citation")
-    return {"value": value, "status": status, "citations": citations}
+        return []
+    _require(status == "known" and citations, f"field {name} must be known with citations or unknown")
+    _check_value(name, value)
+    _require(retrieved_at is not None, "a dossier with known fields must have researched_at")
+    found: dict[str, Candidate] = {}
+    for citation in citations:
+        citation = _object(citation, "citation")
+        url, excerpt, provider = (_string(citation, key, "citation") for key in ("url", "excerpt", "provider"))
+        if url not in found:
+            found[url] = Candidate(name, value, url, excerpt, provider, None, None, retrieved_at)
+    return list(found.values())
 
 
-def _import_dossier(entry: Any) -> Dossier:
+def _v2_candidates(name: str, field: Any) -> list[Candidate]:
+    field = _object(field, f"field {name}")
+    found = []
+    for entry in _list(field.get("candidates"), f"field {name} candidates"):
+        entry = _object(entry, "candidate")
+        _check_value(name, entry.get("value"))
+        kind = entry.get("kind")
+        _require(kind is None or kind in KINDS, "candidate kind must be a page kind or null")
+        published_at = entry.get("published_at")
+        _require(published_at is None or (isinstance(published_at, str) and parse_published(published_at)
+                                          is not None), "candidate published_at must be a timestamp or null")
+        found.append(Candidate(name, entry["value"], _string(entry, "url", "candidate"),
+                               _string(entry, "excerpt", "candidate"), _string(entry, "provider", "candidate"),
+                               kind, published_at, _string(entry, "retrieved_at", "candidate")))
+    return found
+
+
+def _import_dossier(entry: Any, version: int) -> Dossier:
     entry = _object(entry, "dossier")
     domain = _string(entry, "domain", "dossier")
     _require(normalise_domain(domain) == domain, "dossier domain must be normalised")
@@ -112,14 +148,15 @@ def _import_dossier(entry: Any) -> Dossier:
              "researched_at must be a timestamp or null")
     spent = entry.get("spent_units")
     _require(_is_int(spent) and spent >= 0, "spent_units must be a non-negative integer")
-    checked = unknown_fields()
+    candidates: list[Candidate] = []
     for name in FIELDS:
-        checked[name] = _check_field(name, fields[name])
-    return Dossier(id=_string(entry, "id", "dossier"), domain=domain, state=state, fields=checked,
+        candidates.extend(_v1_candidates(name, fields[name], researched_at) if version == 1
+                          else _v2_candidates(name, fields[name]))
+    return Dossier(id=_string(entry, "id", "dossier"), domain=domain, state=state, fields=decide_fields(candidates),
                    researched_at=researched_at, spent_units=spent, completed_state=state)
 
 
-def _import_state(raw: Any) -> State:
+def _import_state(raw: Any, version: int) -> State:
     raw = _object(raw, "state")
     state = State()
     for entry in _list(raw.get("users"), "users"):
@@ -135,7 +172,7 @@ def _import_state(raw: Any) -> State:
         _require(isinstance(user_id, str) and user_id in state.users, "token must belong to a known user")
         state.tokens[token] = user_id
     for entry in _list(raw.get("dossiers"), "dossiers"):
-        dossier = _import_dossier(entry)
+        dossier = _import_dossier(entry, version)
         _require(dossier.domain not in state.dossiers, "dossier domains must be distinct")
         state.dossiers[dossier.domain] = dossier
     for entry in _list(raw.get("idempotency"), "idempotency"):
@@ -147,6 +184,21 @@ def _import_state(raw: Any) -> State:
     return state
 
 
+def carry_over_tokens(previous: State, imported: State) -> None:
+    """Keep the tokens ``previous`` issued whose user exists after import, mapped to that user (D-48).
+
+    A user is the same by id, else by email. An imported token wins a clash; other tokens are dropped.
+    """
+    for token, user_id in previous.tokens.items():
+        if token in imported.tokens:
+            continue
+        user = previous.users.get(user_id)
+        if user_id in imported.users:
+            imported.tokens[token] = user_id
+        elif user is not None and (same := imported.user_by_email(user.email)) is not None:
+            imported.tokens[token] = same.id
+
+
 def import_document(document: dict[str, Any]) -> State:
     """The state an import payload describes; 422 validation_failed for anything else."""
     for name in ("track", "format_version", "state"):
@@ -155,6 +207,6 @@ def import_document(document: dict[str, Any]) -> State:
     if document["track"] != TRACK:
         raise validation(f"track must be {TRACK!r}")
     version = document["format_version"]
-    if not _is_int(version) or version != FORMAT_VERSION:
-        raise validation(f"format_version must be {FORMAT_VERSION}")
-    return _import_state(document["state"])
+    if not _is_int(version) or version not in IMPORTED_VERSIONS:
+        raise validation(f"format_version must be one of {list(IMPORTED_VERSIONS)}")
+    return _import_state(document["state"], version)
