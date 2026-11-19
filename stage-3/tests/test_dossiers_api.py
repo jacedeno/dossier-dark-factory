@@ -8,7 +8,8 @@ import pytest
 from starlette.testclient import TestClient
 
 from app.builds import BuildOutcome
-from app.candidates import Candidate, decide_fields
+from app.candidates import Candidate
+from app.timeline import PageVersion
 from app.main import build_app
 
 FIXTURE = {
@@ -35,7 +36,7 @@ class ScriptedResearcher:
             await self.hold.wait()
         found = Candidate("legal_name", f"{domain} Inc.", f"https://{domain}/", "x", "nimble", "own", None,
                           retrieved_at)
-        return BuildOutcome(succeeded=self.succeed, fields=decide_fields([found]))
+        return BuildOutcome(succeeded=self.succeed, versions=[PageVersion(found.url, None, (found,))])
 
 
 @pytest.fixture

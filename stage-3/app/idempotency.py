@@ -15,7 +15,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 
 from app.http import ApiError, json_response, validation
-from app.state import IdempotentRecord, State
+from app.state import IdempotencyKey, IdempotentRecord, State
 
 MAX_KEY_LENGTH = 255
 
@@ -38,12 +38,12 @@ class Idempotency:
 
     def __init__(self, state: State, user_id: str, request: Request, key: str, body: str) -> None:
         self._state = state
-        self._identity = (user_id, request.method, request.url.path, key)
+        self.identity: IdempotencyKey = (user_id, request.method, request.url.path, key)
         self._body = body
 
     def replay(self) -> Response | None:
         """The original response for a replay, 409 for a different body, ``None`` for a first use."""
-        record = self._state.idempotency.get(self._identity)
+        record = self._state.idempotency.get(self.identity)
         if record is None:
             return None
         if record.body != self._body:
@@ -51,4 +51,4 @@ class Idempotency:
         return json_response(record.response, 200)
 
     def remember(self, response: dict[str, Any]) -> None:
-        self._state.idempotency[self._identity] = IdempotentRecord(body=self._body, response=response)
+        self._state.idempotency[self.identity] = IdempotentRecord(body=self._body, response=response)

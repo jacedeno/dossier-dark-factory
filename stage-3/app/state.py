@@ -1,9 +1,11 @@
-"""In-memory service state (decision D-2).
+"""Service state, held in memory and written through to a durable store (decisions D-2, D-65, D-67, D-71).
 
-Every request runs on one event loop and mutates state only between awaits, so each request's
-effect is atomic and the service is linearisable (stage-1.md §11). Reset and import replace the whole
-:class:`State` object; a build holds the state it started in and writes nothing once that state
-has been replaced (decision D-21).
+Every request runs on one event loop and mutates state only between awaits, so each request's effect is
+atomic and the service is linearisable (stage-1.md §11, stage-3.md "Concurrency"). Each mutation a
+response acknowledges is written to :attr:`State.store` in the same step, before any await, so it is
+durable before the response is sent. Reset and import replace the whole :class:`State` object; a build
+holds the state it started in, and once that state has been replaced its store is detached, so the build
+writes nothing anywhere (decision D-21).
 """
 
 from __future__ import annotations
@@ -11,9 +13,14 @@ from __future__ import annotations
 import asyncio
 import secrets
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
-from app.support import FIELDS
+from app.candidates import Candidate, unknown_field
+from app.support import ALL_FIELDS
+from app.timeline import PageVersion
+
+if TYPE_CHECKING:
+    from app.store import Store
 
 
 def new_id(prefix: str) -> str:
@@ -26,7 +33,11 @@ def email_key(email: str) -> str:
 
 
 def unknown_fields() -> dict[str, dict[str, Any]]:
-    return {name: {"value": None, "status": "unknown", "citations": [], "candidates": []} for name in FIELDS}
+    return {name: unknown_field() for name in ALL_FIELDS}
+
+
+def empty_history() -> dict[str, list[HistoryEntry]]:
+    return {name: [] for name in ALL_FIELDS}
 
 
 @dataclass
@@ -35,6 +46,33 @@ class User:
     email: str
     password_hash: str
     display_name: str
+
+
+@dataclass
+class BuildRecord:
+    """One build of a dossier (D-65): its number (order of start), time, outcome, units and, once ready, the
+    page versions it gathered."""
+
+    number: int
+    time: str  # the build's researched_at
+    outcome: str | None = None  # None while running, then "ready" or "failed"
+    units: int = 0
+    versions: list[PageVersion] = field(default_factory=list)
+
+    @property
+    def ready(self) -> bool:
+        return self.outcome == "ready"
+
+    def candidates(self) -> list[Candidate]:
+        return [c for version in self.versions for c in version.candidates]
+
+
+@dataclass
+class HistoryEntry:
+    """A history entry as the API shows it, and the number of the build that added it."""
+
+    build: int
+    entry: dict[str, Any]
 
 
 @dataclass
@@ -47,11 +85,16 @@ class Dossier:
     spent_units: int = 0
     # The outcome of the latest completed build, or None before any build completed.
     completed_state: str | None = None
+    builds: list[BuildRecord] = field(default_factory=list)
+    history: dict[str, list[HistoryEntry]] = field(default_factory=empty_history)
     build_task: asyncio.Task[None] | None = None
 
     @property
     def building(self) -> bool:
         return self.state == "building"
+
+    def ready_builds(self) -> list[BuildRecord]:
+        return [b for b in self.builds if b.ready]
 
 
 @dataclass
@@ -62,14 +105,19 @@ class IdempotentRecord:
     response: dict[str, Any]
 
 
+IdempotencyKey = tuple[str, str, str, str]  # (user id, method, path, key)
+
+
 @dataclass
 class State:
     users: dict[str, User] = field(default_factory=dict)
     users_by_email: dict[str, str] = field(default_factory=dict)
     tokens: dict[str, str] = field(default_factory=dict)
     dossiers: dict[str, Dossier] = field(default_factory=dict)
-    # (user id, method, path, key) -> record
-    idempotency: dict[tuple[str, str, str, str], IdempotentRecord] = field(default_factory=dict)
+    idempotency: dict[IdempotencyKey, IdempotentRecord] = field(default_factory=dict)
+    feed: list[dict[str, Any]] = field(default_factory=list)  # every change and correction, by seq
+    feed_seq: int = 0  # the last seq given; the next entry gets feed_seq + 1 (D-67)
+    store: Store | None = field(default=None, repr=False, compare=False)
 
     def add_user(self, user: User) -> None:
         self.users[user.id] = user
@@ -84,6 +132,14 @@ class State:
         self.tokens[token] = user_id
         return token
 
+    def save(self, **changes: Any) -> None:
+        """Write the named changes durably, in one transaction (see :meth:`app.store.Store.save`).
+
+        A state that has been replaced (or one never attached to a store, in unit tests) writes nothing.
+        """
+        if self.store is not None:
+            self.store.save(self, **changes)
+
     def stop_builds(self) -> None:
         """Cancel every running build; called when this state is replaced."""
         for dossier in self.dossiers.values():
@@ -94,9 +150,13 @@ class State:
 class Service:
     """The current state, replaced wholesale by reset and import."""
 
-    def __init__(self) -> None:
-        self.state = State()
+    def __init__(self, state: State | None = None) -> None:
+        self.state = state or State()
 
     def replace(self, state: State) -> None:
+        """Make ``state`` current: stop the old state's builds and detach it from the store."""
+        store = self.state.store
         self.state.stop_builds()
+        self.state.store = None
+        state.store = store
         self.state = state
