@@ -10,13 +10,12 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
-from app.http import ApiError, json_response
+from app import api_auth, api_control
+from app.clock import Clock
+from app.http import ApiError
+from app.state import Service
 
 log = logging.getLogger("dossier")
-
-
-async def health(request: Request) -> Response:
-    return json_response({"status": "ok"})
 
 
 async def on_api_error(request: Request, exc: Exception) -> Response:
@@ -40,9 +39,13 @@ async def on_unexpected_error(request: Request, exc: Exception) -> Response:
 
 def build_app() -> Starlette:
     routes = [
-        Route("/health", health, methods=["GET"]),
+        Route("/health", api_control.health, methods=["GET"]),
+        Route("/_test/reset", api_control.reset, methods=["POST"]),
+        Route("/_test/clock", api_control.set_clock, methods=["POST"]),
+        Route("/auth/signup", api_auth.signup, methods=["POST"]),
+        Route("/auth/login", api_auth.login, methods=["POST"]),
     ]
-    return Starlette(
+    app = Starlette(
         routes=routes,
         exception_handlers={
             ApiError: on_api_error,
@@ -50,6 +53,9 @@ def build_app() -> Starlette:
             Exception: on_unexpected_error,
         },
     )
+    app.state.service = Service()
+    app.state.clock = Clock()
+    return app
 
 
 app = build_app()

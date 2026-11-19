@@ -45,6 +45,6 @@ docker build -t dossier-stage-1 . && docker run --rm --network dossier -p 8080:8
 ## Unit tests
 
 ```sh
-python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest
+python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest httpx
 .venv/bin/python -m pytest tests
 ```
