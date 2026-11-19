@@ -10,7 +10,8 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
-from app import api_auth, api_control
+from app import api_auth, api_control, api_dossiers
+from app.builds import BuildOutcome, Researcher
 from app.clock import Clock
 from app.http import ApiError
 from app.state import Service
@@ -37,13 +38,24 @@ async def on_unexpected_error(request: Request, exc: Exception) -> Response:
     return ApiError(500, "internal_error", "unexpected server error").response()
 
 
-def build_app() -> Starlette:
+class _NoResearch:
+    """Placeholder until the research pipeline lands: every build fails without a provider call."""
+
+    async def research(self, domain, spend):
+        return BuildOutcome(succeeded=False)
+
+
+def build_app(researcher: Researcher | None = None) -> Starlette:
     routes = [
         Route("/health", api_control.health, methods=["GET"]),
         Route("/_test/reset", api_control.reset, methods=["POST"]),
         Route("/_test/clock", api_control.set_clock, methods=["POST"]),
         Route("/auth/signup", api_auth.signup, methods=["POST"]),
         Route("/auth/login", api_auth.login, methods=["POST"]),
+        Route("/dossiers", api_dossiers.create_dossier, methods=["POST"]),
+        Route("/dossiers", api_dossiers.list_dossiers, methods=["GET"]),
+        Route("/dossiers/{domain}", api_dossiers.get_dossier, methods=["GET"]),
+        Route("/dossiers/{domain}/refresh", api_dossiers.refresh_dossier, methods=["POST"]),
     ]
     app = Starlette(
         routes=routes,
@@ -55,6 +67,7 @@ def build_app() -> Starlette:
     )
     app.state.service = Service()
     app.state.clock = Clock()
+    app.state.researcher = researcher or _NoResearch()
     return app
 
 
