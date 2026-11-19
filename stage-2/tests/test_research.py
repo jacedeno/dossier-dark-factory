@@ -141,7 +141,7 @@ def test_searches_until_one_finds_nothing_new_then_reads_in_browser_text():
     page = "Kind: own\nPublished: 2026-01-10T00:00:00Z\n\nAcme Robotics was founded in 2014."
     router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme Robotics makes arms.")]}, pages={OWN: page})
     outcome, spent, calls = run(router)
-    assert searches(calls) == FIRST_TWO  # the name search found nothing new: enumeration stops
+    assert searches(calls) == FIRST_TWO  # render path: the name search found nothing new, so it stops
     assert ("research", research.research_query(DOMAIN)) in calls
     assert ("render", OWN) in calls
     founded = outcome.fields["founded_year"]
@@ -164,10 +164,16 @@ def test_render_path_makes_at_most_four_searches_beyond_the_domain_search():
     assert searches(calls) == ALL_QUERIES[:1 + research.RENDER_EXTRA_SEARCHES]
 
 
-def test_kernel_path_searches_while_each_search_finds_something_new():
+def test_kernel_path_makes_every_field_search_and_name_field_searches_when_the_name_finds_more():
     router = FakeRouter(results=each_query_finds_a_new_page())
     _, _, calls = run(router, kernel=FakeKernel(router))
     assert searches(calls) == ALL_QUERIES
+
+
+def test_kernel_path_does_not_stop_at_an_empty_search_and_skips_name_fields_when_the_name_finds_nothing_more():
+    router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme.")], "acme robotics": [Result(OWN, "Acme.")]})
+    _, _, calls = run(router, kernel=FakeKernel(router))
+    assert searches(calls) == ALL_QUERIES[:8]
 
 
 def test_snippets_are_never_excerpts():
