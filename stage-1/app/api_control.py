@@ -12,6 +12,7 @@ from app.clock import Clock, parse_timestamp
 from app.http import empty_response, json_response, malformed, read_json_object, validation
 from app.passwords import hash_passwords
 from app.state import Service, State, User, email_key
+from app.transfer import export_document, import_document
 
 
 async def health(request: Request) -> Response:
@@ -65,6 +66,19 @@ async def reset(request: Request) -> Response:
     clock: Clock = request.app.state.clock
     service.replace(state)
     clock.set(now)
+    return empty_response()
+
+
+async def export_state(request: Request) -> Response:
+    service: Service = request.app.state.service
+    return json_response(export_document(service.state))
+
+
+async def import_state(request: Request) -> Response:
+    body = await read_json_object(request)
+    state = import_document(body)
+    service: Service = request.app.state.service
+    service.replace(state)
     return empty_response()
 
 
