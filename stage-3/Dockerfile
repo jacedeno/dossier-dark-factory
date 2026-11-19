@@ -1,4 +1,4 @@
-# Dossier stage-2 service. Builds a self-contained image: every runtime dependency is installed here,
+# Dossier stage-3 service. Builds a self-contained image: every runtime dependency is installed here,
 # so the container needs no network at run time other than the provider endpoints.
 FROM python:3.12-slim
 

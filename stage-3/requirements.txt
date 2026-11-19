@@ -1,4 +1,4 @@
-# Runtime dependencies of the Dossier stage-2 service, installed by the Dockerfile.
+# Runtime dependencies of the Dossier stage-3 service, installed by the Dockerfile.
 # Every provider call goes through WebRouter (module web_router); its browser extra brings the
 # Playwright client that drives Kernel sessions over CDP (no browser binary is installed).
 webrouter>=0.12.0
