@@ -1,16 +1,16 @@
 """The research pipeline: provider calls through WebRouter, cost accounting and gathering
-(stage-1.md §8, §9; stage-2.md "Web access", "Rate limits", "Candidates"; decisions D-40 to D-45).
+(stage-1.md §8, §9; stage-2.md "Web access", "Rate limits", "Candidates"; decisions D-40 to D-45, D-58).
 
-One build, in phases:
+One build:
 
-1. The domain search (``lite``, query exactly the normalised domain) and a search for the company's
-   name, with the build's one Nimble research run started beside them.
-2. One search per field: the domain with that field's statement phrases (a query containing the
-   domain ranks the company's pages first; a search returns at most 10).
-3. When the name search found pages the domain searches did not (pages of other sites that name
-   the company), one search per field for the company's name with the field's phrases.
+1. The build's one Nimble research run starts, its 25 units reserved first.
+2. Beside it, lite searches one at a time: the domain search (query exactly the normalised domain),
+   the company's name, then the domain and the name each with one field's statement phrases (a query
+   containing the domain ranks the company's pages first; a search returns at most 10). Enumeration
+   stops at the first search that finds no result worth reading that an earlier search had not
+   returned; on the render path (no Kernel) it makes at most 4 searches beyond the domain search.
 
-After phases 2 and 3 every new result worth reading -- on the company's host, or naming the company
+Then every result worth reading -- on the company's host, or naming the company
 in its title or snippet -- and every page a research claim cites is read once in browser text:
 through a Kernel session when Kernel is configured and has a session to give (1 unit a page), else
 through Nimble's rendered extract (3 units a URL). Every page read becomes candidates; a research
@@ -56,6 +56,7 @@ COST_RENDER = 3
 COST_KERNEL_PAGE = 1
 COST_RESEARCH = 25
 MAX_RESULTS = 10
+RENDER_EXTRA_SEARCHES = 4  # searches beyond the domain search on the render path (D-58)
 
 CALL_TIMEOUT = 45.0  # per request; never below the 30 s stage-1.md requires against live providers
 RESEARCH_TIMEOUT = 150.0
@@ -142,7 +143,10 @@ class _Build:
         self.reserved = 0
         self.succeeded = False
         self.candidates: list[Candidate] = []
-        self.seen: set[str] = set()  # every result URL met
+        self.kernel_path = kernel is not None and kernel.available()
+        self.searches = 0
+        self.seen: set[str] = set()  # every URL queued for reading
+        self.searched: set[str] = set()  # every URL worth reading that a search returned
         self.to_read: list[_Result] = []
         self.read: set[str] = set()  # every URL read (or tried) in browser text
         self.read_ok: set[str] = set()  # every URL whose browser text was obtained
@@ -156,37 +160,50 @@ class _Build:
     # --- phases ---------------------------------------------------------------------------------------
 
     async def run(self) -> BuildOutcome:
+        # The research run is reserved first and runs beside the searches, on both paths (D-43; D-58
+        # measured this order against research after the pages on the render path, and kept it).
         research = asyncio.ensure_future(self.research_run())
         try:
-            first = await asyncio.gather(self.search(self.domain), self.search(self.name))
-            domain_urls = self.take_results(first[:1])
-            name_urls = self.take_results(first[1:])
-            domain_urls |= self.take_results(await asyncio.gather(*map(self.search, field_queries(self.domain))))
+            await self.enumerate()
             await research
             await self.read_pending()
-            if name_urls - domain_urls:
-                # The name finds pages the domain does not: other sites naming the company.
-                self.take_results(await asyncio.gather(*map(self.search, field_queries(self.name))))
-                await self.read_pending()
         finally:
             if not research.done():
                 research.cancel()
         self.add_claims()
+        log.info("build of %s: %d searches, %d units reserved, %s path", self.domain, self.searches,
+                 self.reserved, "kernel" if self.kernel_path else "render")
         return BuildOutcome(succeeded=self.succeeded, fields=decide_fields(self.candidates))
 
-    def take_results(self, responses: list[Any]) -> set[str]:
-        """Queue the new results worth reading; return the URLs of every result worth reading."""
-        worth = set()
-        for response in responses:
-            for result in getattr(response, "results", None) or []:
-                url = result.url
-                if not url or not self.worth_reading(url, f"{result.title or ''}\n{result.content or ''}"):
-                    continue
-                worth.add(url)
-                if url not in self.seen:
-                    self.seen.add(url)
-                    self.to_read.append(_Result(url, len(self.to_read), 0 if self.on_company_host(url) else 1))
-        return worth
+    async def enumerate(self) -> None:
+        """Searches one at a time, until one finds no new result worth reading (D-42, D-58).
+
+        The domain search comes first, then the company's name, then the domain and the name each with
+        every field's phrases. The render path makes at most RENDER_EXTRA_SEARCHES beyond the domain search.
+        """
+        queries = [self.domain, self.name, *field_queries(self.domain), *field_queries(self.name)]
+        if not self.kernel_path:
+            queries = queries[:1 + RENDER_EXTRA_SEARCHES]
+        for query in queries:
+            response = await self.search(query)
+            if response is None or not self.take_results(response):
+                return
+
+    def take_results(self, response: Any) -> int:
+        """Queue the results worth reading that no search returned before; return how many there were."""
+        new = 0
+        for result in getattr(response, "results", None) or []:
+            url = result.url
+            if not url or url in self.searched:
+                continue
+            if not self.worth_reading(url, f"{result.title or ''}\n{result.content or ''}"):
+                continue
+            self.searched.add(url)
+            new += 1
+            if url not in self.seen:
+                self.seen.add(url)
+                self.to_read.append(_Result(url, len(self.to_read), 0 if self.on_company_host(url) else 1))
+        return new
 
     def on_company_host(self, url: str) -> bool:
         try:
@@ -227,6 +244,7 @@ class _Build:
     # --- provider calls -----------------------------------------------------------------------------------
 
     async def search(self, query: str) -> Any:
+        self.searches += 1
         return await self.call(COST_SEARCH_LITE, lambda: self.router.search(
             query, search_depth="lite", max_results=MAX_RESULTS, data_apis=False), retry_lost=True)
 

@@ -129,14 +129,19 @@ def searches(calls):
     return [q for kind, q in calls if kind == "search"]
 
 
-DOMAIN_QUERIES = [DOMAIN, "acme robotics", *research.field_queries(DOMAIN)]
+ALL_QUERIES = [DOMAIN, "acme robotics", *research.field_queries(DOMAIN), *research.field_queries("acme robotics")]
+FIRST_TWO = ALL_QUERIES[:2]
 
 
-def test_searches_domain_name_and_fields_then_reads_in_browser_text():
+def each_query_finds_a_new_page():
+    return {q: [Result(f"https://acme-robotics.test/p{i}", "Acme Robotics.")] for i, q in enumerate(ALL_QUERIES)}
+
+
+def test_searches_until_one_finds_nothing_new_then_reads_in_browser_text():
     page = "Kind: own\nPublished: 2026-01-10T00:00:00Z\n\nAcme Robotics was founded in 2014."
     router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme Robotics makes arms.")]}, pages={OWN: page})
     outcome, spent, calls = run(router)
-    assert searches(calls) == DOMAIN_QUERIES
+    assert searches(calls) == FIRST_TWO  # the name search found nothing new: enumeration stops
     assert ("research", research.research_query(DOMAIN)) in calls
     assert ("render", OWN) in calls
     founded = outcome.fields["founded_year"]
@@ -144,7 +149,25 @@ def test_searches_domain_name_and_fields_then_reads_in_browser_text():
     assert founded["candidates"] == [{
         "value": 2014, "url": OWN, "excerpt": "Acme Robotics was founded in 2014.", "provider": "nimble",
         "kind": "own", "published_at": "2026-01-10T00:00:00+00:00", "retrieved_at": AT, "selected": True}]
-    assert spent == len(DOMAIN_QUERIES) + 25 + 3
+    assert spent == len(FIRST_TWO) + 25 + 3
+
+
+def test_a_result_an_earlier_search_returned_is_not_new():
+    results = {DOMAIN: [Result(OWN, "Acme.")], "acme robotics": [Result(OWN, "Acme.")],
+               ALL_QUERIES[2]: [Result("https://acme-robotics.test/never", "Acme.")]}
+    _, _, calls = run(FakeRouter(results=results))
+    assert searches(calls) == FIRST_TWO
+
+
+def test_render_path_makes_at_most_four_searches_beyond_the_domain_search():
+    _, _, calls = run(FakeRouter(results=each_query_finds_a_new_page()))
+    assert searches(calls) == ALL_QUERIES[:1 + research.RENDER_EXTRA_SEARCHES]
+
+
+def test_kernel_path_searches_while_each_search_finds_something_new():
+    router = FakeRouter(results=each_query_finds_a_new_page())
+    _, _, calls = run(router, kernel=FakeKernel(router))
+    assert searches(calls) == ALL_QUERIES
 
 
 def test_snippets_are_never_excerpts():
@@ -155,20 +178,13 @@ def test_snippets_are_never_excerpts():
 
 
 def test_triage_reads_company_host_and_pages_naming_the_company_once():
-    results = {DOMAIN: [Result(OWN, "Nothing here."), Result("https://other.test/a", "Unrelated text."),
-                        Result("https://wire.test/b", "Unrelated.", title="Acme Robotics raises")],
+    results = {DOMAIN: [Result(OWN, "Nothing here."), Result("https://other.test/a", "Unrelated text.")],
+               "acme robotics": [Result("https://wire.test/b", "Unrelated.", title="Acme Robotics raises")],
                research.field_queries(DOMAIN)[0]: [Result(OWN, "Nothing here."),
                                                    Result("https://dir.test/c", "See acme-robotics.test.")]}
     _, _, calls = run(FakeRouter(results=results))
     reads = [url for kind, url in calls if kind == "render"]
     assert sorted(reads) == sorted([OWN, "https://wire.test/b", "https://dir.test/c"])
-
-
-def test_name_search_finding_other_sites_triggers_name_field_searches():
-    results = {"acme robotics": [Result("https://wire.test/b", "Acme Robotics opened a plant.")]}
-    _, spent, calls = run(FakeRouter(results=results))
-    assert searches(calls) == DOMAIN_QUERIES + research.field_queries("acme robotics")
-    assert spent == len(DOMAIN_QUERIES) + 6 + 25 + 3
 
 
 def test_contested_field_across_pages():
@@ -190,13 +206,13 @@ def test_kernel_reads_pages_for_one_unit_and_falls_back_to_render():
     outcome, spent, calls = run(router, kernel=FakeKernel(router))
     assert ("load", OWN) in calls and not any(kind == "render" for kind, _ in calls)
     assert outcome.fields["founded_year"]["candidates"][0]["provider"] == "kernel"
-    assert spent == len(DOMAIN_QUERIES) + 25 + 1  # the URL with no page cost nothing in a session
+    assert spent == len(FIRST_TWO) + 25 + 1  # the URL with no page cost nothing in a session
 
     router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme.")]}, pages={OWN: page})
     outcome, spent, calls = run(router, kernel=FakeKernel(router, down=True))
     assert ("render", OWN) in calls
     assert outcome.fields["founded_year"]["candidates"][0]["provider"] == "nimble"
-    assert spent == len(DOMAIN_QUERIES) + 25 + 3
+    assert spent == len(FIRST_TWO) + 25 + 3
 
 
 def test_research_cited_page_is_read_and_claim_is_not_a_candidate_itself():
@@ -231,7 +247,7 @@ def test_claim_whose_page_cannot_be_read_counts_alone_only_when_it_supports_itse
 
 def test_budget_is_never_exceeded_and_company_pages_come_first():
     results = {q: [Result(f"https://{abs(hash(q)) % 997}.test/{i}", "Acme Robotics.") for i in range(10)]
-               for q in DOMAIN_QUERIES}
+               for q in ALL_QUERIES}
     results[DOMAIN] = [Result("https://x.test/first", "Acme Robotics."), Result(OWN, "Acme Robotics.")]
     router = FakeRouter(results=results, pages={OWN: "Acme Robotics was founded in 2014."})
     outcome, spent, calls = run(router)
@@ -246,7 +262,7 @@ def test_refusals_cost_nothing_and_are_retried():
                         failures={"search": [429, 500, 503], "extract": [429]})
     outcome, spent, _ = run(router)
     assert outcome.fields["founded_year"]["value"] == 2014
-    assert spent == len(DOMAIN_QUERIES) + 25 + 3
+    assert spent == len(FIRST_TWO) + 25 + 3
 
 
 def test_lost_and_no_page_calls_are_charged():
@@ -254,7 +270,7 @@ def test_lost_and_no_page_calls_are_charged():
                         failures={"research": [None]})
     _, spent, calls = run(router)
     assert [c for c in calls if c[0] == "research"] == [("research", research.research_query(DOMAIN))]
-    assert spent == len(DOMAIN_QUERIES) + 25 + 3
+    assert spent == len(FIRST_TWO) + 25 + 3
 
 
 def test_all_refused_build_fails_without_spending():
@@ -299,7 +315,7 @@ def test_429_waits_do_not_count_toward_the_allowance(monkeypatch):
                                pages={OWN: "Acme Robotics was founded in 2014."})
     outcome, spent, _ = run(router)
     assert outcome.succeeded and outcome.fields["founded_year"]["value"] == 2014
-    assert spent == len(DOMAIN_QUERIES) + 25 + 3  # every call got through after its three 429s
+    assert spent == len(FIRST_TWO) + 25 + 3  # every call got through after its three 429s
 
 
 def test_build_ends_within_its_allowance_when_calls_are_refused_with_500(monkeypatch):
