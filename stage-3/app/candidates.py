@@ -15,7 +15,8 @@ from decimal import Decimal
 from typing import Any
 
 from app.pages import fallback_kind, page_meta, parse_published
-from app.support import EXECUTIVES, FIELDS, TITLES, Value, headcount_range, sentences, split_page, supported_values
+from app.support import (EXECUTIVES, FIELDS, TITLES, Value, headcount_range, sentences, split_page,
+                         supported_executives, supported_values)
 
 MAX_EXCERPT = 500
 # Rank of each kind's authority, highest first; an imported candidate's null kind has aggregator's.
@@ -145,22 +146,29 @@ def decide_fields(candidates: list[Candidate]) -> dict[str, dict[str, Any]]:
 
 
 def page_candidates(url: str, text: str, domain: str, provider: str, retrieved_at: str) -> list[Candidate]:
-    """Every candidate a page's browser text gives, one per (field, value), excerpt the first supporting sentence.
+    """Every candidate a page's browser text gives, one per (field, value) and one per (title, name) for
+    ``executives``, excerpt the first supporting sentence.
 
     ``provider`` served the text; ``retrieved_at`` is the build's time.
     """
     meta = page_meta(text, url, domain)
     published_at = meta.published.text if meta.published is not None else None
     _, prose = split_page(text)
-    found: dict[tuple[str, Value], Candidate] = {}
+    found: dict[tuple[str, str | None, Value], Candidate] = {}
+
+    def add(field: str, title: str | None, value: Value, sentence: str) -> None:
+        key = (field, title, same_value(value))
+        if key not in found:
+            found[key] = Candidate(field, same_value(value), url, sentence, provider, meta.kind, published_at,
+                                   retrieved_at, meta.true_from, None, title)
+
     for sentence in sentences(prose):
         if len(sentence) > MAX_EXCERPT:
             continue
         for field, value in supported_values(sentence, domain).items():
-            key = (field, same_value(value))
-            if key not in found:
-                found[key] = Candidate(field, same_value(value), url, sentence, provider, meta.kind, published_at,
-                                       retrieved_at, meta.true_from)
+            add(field, None, value, sentence)
+        for title, name in supported_executives(sentence, domain).items():
+            add(EXECUTIVES, title, name, sentence)
     return list(found.values())
 
 

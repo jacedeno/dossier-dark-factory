@@ -13,18 +13,20 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any, Callable, Protocol
 
+from app.candidates import decide_fields
 from app.clock import format_timestamp
 from app.state import Dossier
+from app.timeline import PageVersion
 
 log = logging.getLogger("dossier.builds")
 
 
 @dataclass
 class BuildOutcome:
-    """What a build found: whether any provider call succeeded, and the six fields it decided from its candidates."""
+    """What a build found: whether any provider call succeeded, and what it gathered from each URL (D-65)."""
 
     succeeded: bool
-    fields: dict[str, dict[str, Any]] = field(default_factory=dict)
+    versions: list[PageVersion] = field(default_factory=list)
 
 
 class Researcher(Protocol):
@@ -57,7 +59,7 @@ async def _run(dossier: Dossier, started_at: datetime, researcher: Researcher) -
     finally:
         dossier.build_task = None
     if outcome.succeeded:
-        dossier.fields = outcome.fields
+        dossier.fields = decide_fields([c for v in outcome.versions for c in v.candidates])
         dossier.researched_at = researched_at
         dossier.state = dossier.completed_state = "ready"
     else:

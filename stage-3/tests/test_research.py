@@ -13,7 +13,13 @@ from web_router import ExtractFailedError, ProviderError
 
 from app import research
 from app.browsers import KernelUnavailable
+from app.candidates import decide_fields
 from app.support import FIELDS
+
+
+def fields_of(outcome):
+    """The fields a build's gathered versions decide."""
+    return decide_fields([c for v in outcome.versions for c in v.candidates])
 
 DOMAIN = "acme-robotics.test"
 AT = "2026-03-01T09:00:00+00:00"
@@ -129,7 +135,8 @@ def searches(calls):
     return [q for kind, q in calls if kind == "search"]
 
 
-ALL_QUERIES = [DOMAIN, "acme robotics", *research.field_queries(DOMAIN), *research.field_queries("acme robotics")]
+ALL_QUERIES = [DOMAIN, "acme robotics", *research.field_queries(DOMAIN), *research.executive_queries(DOMAIN),
+               *research.field_queries("acme robotics")]
 FIRST_TWO = ALL_QUERIES[:2]
 
 
@@ -144,7 +151,7 @@ def test_searches_until_one_finds_nothing_new_then_reads_in_browser_text():
     assert searches(calls) == FIRST_TWO  # render path: the name search found nothing new, so it stops
     assert ("research", research.research_query(DOMAIN)) in calls
     assert ("render", OWN) in calls
-    founded = outcome.fields["founded_year"]
+    founded = fields_of(outcome)["founded_year"]
     assert founded["value"] == 2014 and founded["status"] == "known"
     assert founded["candidates"] == [{
         "value": 2014, "url": OWN, "excerpt": "Acme Robotics was founded in 2014.", "provider": "nimble",
@@ -174,14 +181,14 @@ def test_kernel_path_makes_every_field_search_and_name_field_searches_when_the_n
 def test_kernel_path_does_not_stop_at_an_empty_search_and_skips_name_fields_when_the_name_finds_nothing_more():
     router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme.")], "acme robotics": [Result(OWN, "Acme.")]})
     _, _, calls = run(router, kernel=FakeKernel(router))
-    assert searches(calls) == ALL_QUERIES[:8]
+    assert searches(calls) == ALL_QUERIES[:9]
 
 
 def test_snippets_are_never_excerpts():
     router = FakeRouter(results={DOMAIN: [Result("https://x.test/1", "Acme Robotics was founded in 2014.")]})
     outcome, _, calls = run(router)
     assert ("render", "https://x.test/1") in calls  # it names the company: read
-    assert outcome.fields["founded_year"]["status"] == "unknown"  # no page: the snippet is no evidence
+    assert fields_of(outcome)["founded_year"]["status"] == "unknown"  # no page: the snippet is no evidence
 
 
 def test_triage_reads_company_host_and_pages_naming_the_company_once():
@@ -200,7 +207,7 @@ def test_contested_field_across_pages():
                                           "Acme Robotics CEO: Sam Ortiz."}
     results = {DOMAIN: [Result(OWN, "Acme Robotics."), Result("https://bizdata.test/acme", "Acme Robotics.")]}
     outcome, _, _ = run(FakeRouter(results=results, pages=pages))
-    ceo = outcome.fields["ceo"]
+    ceo = fields_of(outcome)["ceo"]
     assert ceo["status"] == "contested" and ceo["value"] == "Dana Ruiz"
     assert [c["value"] for c in ceo["candidates"]] == ["Dana Ruiz", "Sam Ortiz"]
     assert [c["url"] for c in ceo["citations"]] == [OWN]
@@ -212,13 +219,13 @@ def test_kernel_reads_pages_for_one_unit_and_falls_back_to_render():
                         pages={OWN: page})
     outcome, spent, calls = run(router, kernel=FakeKernel(router))
     assert ("load", OWN) in calls and not any(kind == "render" for kind, _ in calls)
-    assert outcome.fields["founded_year"]["candidates"][0]["provider"] == "kernel"
-    assert spent == 8 + 25 + 1  # Kernel path: eight searches; the URL with no page cost nothing in a session
+    assert fields_of(outcome)["founded_year"]["candidates"][0]["provider"] == "kernel"
+    assert spent == 9 + 25 + 1  # Kernel path: nine searches; the URL with no page cost nothing in a session
 
     router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme.")]}, pages={OWN: page})
     outcome, spent, calls = run(router, kernel=FakeKernel(router, down=True))
     assert ("render", OWN) in calls
-    assert outcome.fields["founded_year"]["candidates"][0]["provider"] == "nimble"
+    assert fields_of(outcome)["founded_year"]["candidates"][0]["provider"] == "nimble"
     assert spent == len(FIRST_TWO) + 25 + 3
 
 
@@ -229,7 +236,7 @@ def test_research_cited_page_is_read_and_claim_is_not_a_candidate_itself():
     pages = {hidden: "Kind: filing\n\nAcme Robotics CEO Sam Ortiz signed."}
     outcome, _, calls = run(FakeRouter(research_response=response, pages=pages))
     assert ("render", hidden) in calls
-    ceo = outcome.fields["ceo"]
+    ceo = fields_of(outcome)["ceo"]
     assert [c["value"] for c in ceo["candidates"]] == ["Sam Ortiz"]  # the page, read, is the evidence
     assert ceo["candidates"][0]["kind"] == "filing"
 
@@ -244,12 +251,12 @@ def test_claim_whose_page_cannot_be_read_counts_alone_only_when_it_supports_itse
                      "$.headcount_range"),
         ])
     outcome, _, _ = run(FakeRouter(research_response=response))
-    assert outcome.fields["ceo"]["value"] == "Dana Ruiz"
-    assert outcome.fields["ceo"]["candidates"][0]["kind"] == "aggregator"
-    assert outcome.fields["ceo"]["candidates"][0]["published_at"] is None
-    assert outcome.fields["hq_city"]["status"] == "unknown"
-    assert outcome.fields["headcount_range"]["value"] == "51-200"
-    assert outcome.fields["headcount_range"]["candidates"][0]["kind"] == "own"
+    assert fields_of(outcome)["ceo"]["value"] == "Dana Ruiz"
+    assert fields_of(outcome)["ceo"]["candidates"][0]["kind"] == "aggregator"
+    assert fields_of(outcome)["ceo"]["candidates"][0]["published_at"] is None
+    assert fields_of(outcome)["hq_city"]["status"] == "unknown"
+    assert fields_of(outcome)["headcount_range"]["value"] == "51-200"
+    assert fields_of(outcome)["headcount_range"]["candidates"][0]["kind"] == "own"
 
 
 def test_budget_is_never_exceeded_and_company_pages_come_first():
@@ -261,14 +268,14 @@ def test_budget_is_never_exceeded_and_company_pages_come_first():
     assert spent <= research.BUDGET_UNITS
     reads = [url for kind, url in calls if kind == "render"]
     assert reads[0] == OWN
-    assert outcome.fields["founded_year"]["value"] == 2014
+    assert fields_of(outcome)["founded_year"]["value"] == 2014
 
 
 def test_refusals_cost_nothing_and_are_retried():
     router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme.")]}, pages={OWN: "Acme Robotics was founded in 2014."},
                         failures={"search": [429, 500, 503], "extract": [429]})
     outcome, spent, _ = run(router)
-    assert outcome.fields["founded_year"]["value"] == 2014
+    assert fields_of(outcome)["founded_year"]["value"] == 2014
     assert spent == len(FIRST_TWO) + 25 + 3
 
 
@@ -284,7 +291,7 @@ def test_all_refused_build_fails_without_spending():
     router = FakeRouter(failures={m: [500] * 60 for m in ("search", "extract", "research")})
     outcome, spent, _ = run(router)
     assert not outcome.succeeded and spent == 0
-    assert all(outcome.fields[name]["status"] == "unknown" for name in FIELDS)
+    assert all(fields_of(outcome)[name]["status"] == "unknown" for name in FIELDS)
 
 
 class RateLimitedRouter(FakeRouter):
@@ -321,7 +328,7 @@ def test_429_waits_do_not_count_toward_the_allowance(monkeypatch):
     router = RateLimitedRouter(results={DOMAIN: [Result(OWN, "Acme.")]},
                                pages={OWN: "Acme Robotics was founded in 2014."})
     outcome, spent, _ = run(router)
-    assert outcome.succeeded and outcome.fields["founded_year"]["value"] == 2014
+    assert outcome.succeeded and fields_of(outcome)["founded_year"]["value"] == 2014
     assert spent == len(FIRST_TWO) + 25 + 3  # every call got through after its three 429s
 
 
@@ -334,3 +341,35 @@ def test_build_ends_within_its_allowance_when_calls_are_refused_with_500(monkeyp
     outcome, spent, _ = run(router)
     assert time.monotonic() - clock <= 0.9 + 0.15
     assert not outcome.succeeded and spent == 0
+
+
+def test_each_url_gathered_is_one_version_with_its_true_from_and_candidates():
+    team = "https://acme-robotics.test/team"
+    empty = "https://acme-robotics.test/blog"
+    pages = {team: "Kind: own\nEffective: 2025-09-01\n\nAcme Robotics CFO: Ana Silva. Acme Robotics was founded in 2014.",
+             empty: "Kind: own\nPublished: 2026-01-10T00:00:00Z\n\nAcme Robotics makes arms."}
+    router = FakeRouter(results={DOMAIN: [Result(team, "Acme."), Result(empty, "Acme.")]}, pages=pages)
+    outcome, _, _ = run(router)
+    by_url = {v.url: v for v in outcome.versions}
+    assert by_url[team].true_from == "2025-09-01"
+    assert sorted((c.field, c.title, c.value) for c in by_url[team].candidates) == [
+        ("executives", "cfo", "Ana Silva"), ("founded_year", None, 2014)]
+    assert by_url[empty].true_from == "2026-01-10" and by_url[empty].candidates == ()  # read, nothing found
+    assert fields_of(outcome)["executives"]["value"] == [{"title": "cfo", "name": "Ana Silva"}]
+
+
+def test_fallback_claims_form_a_version_with_no_true_from_and_never_executives():
+    response = ResearchResponse(
+        structured={"ceo": "Dana Ruiz", "headcount_range": 120},
+        citations=[Citation("https://r.test/1", "Dana Ruiz is the chief executive of Acme Robotics.", "$.ceo"),
+                   Citation("https://r.test/1", "Acme Robotics employs about 120 people.", "$.headcount_range"),
+                   Citation("https://r.test/2", "Ana Silva is the CFO of Acme Robotics.", "$.executives")])
+    outcome, _, _ = run(FakeRouter(research_response=response))
+    [version] = [v for v in outcome.versions if v.url.startswith("https://r.test/")]
+    assert version.url == "https://r.test/1" and version.true_from is None
+    assert sorted(c.field for c in version.candidates) == ["ceo", "headcount_range"]
+    assert all(c.true_from is None for c in version.candidates)
+
+
+def test_research_run_asks_for_the_six_fields_only():
+    assert set(research.research_schema()["properties"]) == set(FIELDS)

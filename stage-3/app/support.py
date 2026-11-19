@@ -7,6 +7,9 @@ A pure module: no I/O, no state. The entry points are
 - :func:`is_single_sentence` -- whether an excerpt is one sentence (A.1);
 - :func:`supported_values` -- for one excerpt and one company, the value each field is
   supported with, if any (A.2 to A.5);
+- :func:`supported_executives` -- for one excerpt and one company, the person each executive title
+  is supported with, if any (stage-3.md "Executives": each title is a field with the format and
+  normalisation of ``ceo`` and its own statement phrases);
 - :func:`supports` -- whether an excerpt supports one value for one field.
 """
 
@@ -35,6 +38,12 @@ STATEMENT_PHRASES: dict[str, tuple[str, ...]] = {
     "founded_year": ("founded", "founding", "established", "incorporated"),
     "headcount_range": ("employs", "employees", "staff", "people", "headcount", "workforce"),
     "funding_total": ("raised", "funding", "invested", "investment"),
+}
+
+TITLE_PHRASES: dict[str, tuple[str, ...]] = {
+    "cfo": ("chief financial officer", "CFO"),
+    "coo": ("chief operating officer", "COO"),
+    "cto": ("chief technology officer", "CTO"),
 }
 
 NEGATING_PHRASES = ("in talks to", "plans to", "planning to", "wants to", "expects to", "hopes to", "aims to",
@@ -173,6 +182,7 @@ def _phrase_pattern(phrases: tuple[str, ...]) -> re.Pattern[str]:
 
 
 _STATEMENT_PATTERNS = {field: _phrase_pattern(phrases) for field, phrases in STATEMENT_PHRASES.items()}
+_TITLE_PATTERNS = {title: _phrase_pattern(phrases) for title, phrases in TITLE_PHRASES.items()}
 _NEGATING_PATTERN = _phrase_pattern(NEGATING_PHRASES)
 
 
@@ -375,9 +385,10 @@ def _hq_city_values(text: str) -> list[Value]:
     return values
 
 
-def _ceo_values(text: str, domain: str) -> list[Value]:
+def _person_values(text: str, domain: str, phrases: re.Pattern[str]) -> list[Value]:
+    """Persons' names in the ``ceo`` format, with ``phrases`` (the field's statement phrases) taken out first."""
     blanked = list(text)
-    separators = [*_whole_word(company_name(domain), text), *_STATEMENT_PATTERNS["ceo"].finditer(text)]
+    separators = [*_whole_word(company_name(domain), text), *phrases.finditer(text)]
     for match in separators:
         for i in range(match.start(), match.end()):
             blanked[i] = "\x00"
@@ -416,7 +427,7 @@ def _format_values(text: str, field: str, domain: str) -> list[Value]:
     if field == "hq_city":
         return list(_hq_city_values(text))
     if field == "ceo":
-        return list(_ceo_values(text, domain))
+        return _person_values(text, domain, _STATEMENT_PATTERNS["ceo"])
     amounts = _amounts(text)
     if field == "funding_total":
         return _funding_values(amounts)
@@ -429,15 +440,39 @@ def _format_values(text: str, field: str, domain: str) -> list[Value]:
 # --- A.2 the rule --------------------------------------------------------------------------------------
 
 
+def _statement_text(excerpt: str, domain: str) -> str | None:
+    """The excerpt with whitespace runs as one space when it meets A.2 items 1, 2 and 4, else ``None``."""
+    if not is_single_sentence(excerpt):
+        return None
+    text = normalise_whitespace(excerpt).strip()
+    if not _company_matches(text, domain) or _NEGATING_PATTERN.search(text):
+        return None
+    return text
+
+
+def supported_executives(excerpt: str, domain: str) -> dict[str, str]:
+    """For each executive title the excerpt supports a person for, that person's name (D-63). Titles it
+    supports nothing for are absent; one sentence may support several titles."""
+    text = _statement_text(excerpt, domain)
+    if text is None:
+        return {}
+    result: dict[str, str] = {}
+    for title, pattern in _TITLE_PATTERNS.items():
+        if not pattern.search(text):
+            continue
+        names = _person_values(text, domain, pattern)
+        if names and len(set(names)) == 1:
+            result[title] = str(names[0])
+    return result
+
+
 def supported_values(excerpt: str, domain: str) -> dict[str, Value]:
     """For each field the excerpt supports a value of, that value (A.2). Fields it supports nothing for are absent.
 
     ``domain`` is the company's normalised domain.
     """
-    if not is_single_sentence(excerpt):
-        return {}
-    text = normalise_whitespace(excerpt).strip()
-    if not _company_matches(text, domain) or _NEGATING_PATTERN.search(text):
+    text = _statement_text(excerpt, domain)
+    if text is None:
         return {}
     result: dict[str, Value] = {}
     for field in FIELDS:

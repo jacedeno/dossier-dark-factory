@@ -1,22 +1,26 @@
 """The research pipeline: provider calls through WebRouter, cost accounting and gathering
-(stage-1.md §8, §9; stage-2.md "Web access", "Rate limits", "Candidates"; decisions D-40 to D-45, D-58, D-59).
+(stage-1.md §8, §9; stage-2.md "Web access", "Rate limits", "Candidates"; stage-3.md "Executives";
+decisions D-40 to D-45, D-58, D-59, D-73).
 
 One build:
 
 1. The build's one Nimble research run starts, its 25 units reserved first.
 2. Beside it, lite searches: the domain search (query exactly the normalised domain), the company's
-   name, and the domain with each field's statement phrases (a query containing the domain ranks the
-   company's pages first; a search returns at most 10). When the name search found pages the domain
-   searches did not (other sites naming the company), the name with each field's phrases as well.
-   On the render path (no Kernel session to be had) the same queries, in the same order, go one at a
-   time: at most 4 beyond the domain search, stopping at the first that finds no result worth reading
-   that an earlier one had not returned (measured for D-59: more correct fields for fewer units).
+   name, the domain with each field's statement phrases and the domain with every executive title's
+   phrases (a query containing the domain ranks the company's pages first; a search returns at most 10).
+   When the name search found pages the domain searches did not (other sites naming the company), the
+   name with each field's phrases as well. On the render path (no Kernel session to be had) the same
+   queries, in the same order, go one at a time: at most RENDER_EXTRA_SEARCHES beyond the domain search,
+   stopping at the first that finds no result worth reading that an earlier one had not returned (cap and
+   order measured on the cost workload, D-59, D-73: more correct fields for fewer units).
 
-Then every result worth reading -- on the company's host, or naming the company
+Every build reads afresh: nothing an earlier build was served is reused, and no URL is read twice. Then
+every result worth reading -- on the company's host, or naming the company
 in its title or snippet -- and every page a research claim cites is read once in browser text:
 through a Kernel session when Kernel is configured and has a session to give (1 unit a page), else
-through Nimble's rendered extract (3 units a URL). Every page read becomes candidates; a research
-claim whose page could not be read becomes a candidate when its excerpt alone supports it.
+through Nimble's rendered extract (3 units a URL). Every page read becomes candidates and one page version (its
+``true_from`` and candidates, D-65); a research claim whose page could not be read becomes a candidate when
+its excerpt alone supports it, the claims from one such URL forming its version with no ``true_from``.
 
 Every call reserves its full table cost first and is not started when it would take the build above
 the budget; when the budget cannot cover every page, research-cited and company-host pages are read
@@ -43,9 +47,11 @@ from web_router import AsyncWebRouter, ExtractFailedError, ProviderError, WebRou
 
 from app.browsers import KernelPages, KernelUnavailable, kernel_configured
 from app.builds import BuildOutcome
-from app.candidates import Candidate, claim_candidate, decide_fields, page_candidates
+from app.candidates import Candidate, claim_candidate, page_candidates
 from app.domains import normalise_host
-from app.support import FIELDS, STATEMENT_PHRASES, company_name, names_company
+from app.pages import page_meta
+from app.support import FIELDS, STATEMENT_PHRASES, TITLE_PHRASES, TITLES, company_name, names_company
+from app.timeline import PageVersion
 
 log = logging.getLogger("dossier.research")
 
@@ -96,6 +102,11 @@ def research_query(domain: str) -> str:
 
 def field_queries(prefix: str) -> list[str]:
     return [f"{prefix} {' '.join(STATEMENT_PHRASES[field])}" for field in FIELDS]
+
+
+def executive_queries(prefix: str) -> list[str]:
+    """The executives' search (D-73): one query with every title's statement phrases."""
+    return [f"{prefix} {' '.join(phrase for title in TITLES for phrase in TITLE_PHRASES[title])}"]
 
 
 class WebResearcher:
@@ -151,6 +162,7 @@ class _Build:
         self.to_read: list[_Result] = []
         self.read: set[str] = set()  # every URL read (or tried) in browser text
         self.read_ok: set[str] = set()  # every URL whose browser text was obtained
+        self.versions: dict[str, PageVersion] = {}  # what was gathered from each URL, in reading order
         self.cited: list[tuple[str, Any, str, str]] = []  # research claims: (field, value, url, excerpt)
         self.names: set[str] = set()
         # 429 waits do not count toward the allowance: (waits in progress, when they began, total waited)
@@ -177,7 +189,7 @@ class _Build:
         self.add_claims()
         log.info("build of %s: %d searches, %d units reserved, %s path", self.domain, self.searches,
                  self.reserved, "kernel" if self.kernel_path else "render")
-        return BuildOutcome(succeeded=self.succeeded, fields=decide_fields(self.candidates))
+        return BuildOutcome(succeeded=self.succeeded, versions=list(self.versions.values()))
 
     async def search_all(self) -> bool:
         """Kernel path (D-59): the domain, the name and the domain with each field's phrases.
@@ -186,14 +198,15 @@ class _Build:
         name with each field's phrases as well.
         """
         domain_urls, name_urls = await self.search_each([self.domain, self.name])
-        for urls in await self.search_each(field_queries(self.domain)):
+        for urls in await self.search_each([*field_queries(self.domain), *executive_queries(self.domain)]):
             domain_urls |= urls
         return bool(name_urls - domain_urls)
 
     async def search_capped(self) -> bool:
         """Render path (D-59): the same queries in the same order, at most RENDER_EXTRA_SEARCHES beyond the
         domain search, one at a time, stopping at the first that finds nothing an earlier one had not."""
-        queries = [self.domain, self.name, *field_queries(self.domain), *field_queries(self.name)]
+        queries = [self.domain, self.name, *field_queries(self.domain), *executive_queries(self.domain),
+                   *field_queries(self.name)]
         found: set[str] = set()
         for query in queries[:1 + RENDER_EXTRA_SEARCHES]:
             urls = self.take_results(await self.search(query))
@@ -243,17 +256,24 @@ class _Build:
             provider, text = served
             self.read_ok.add(result.url)
             found = page_candidates(result.url, text, self.domain, provider, self.retrieved_at)
+            true_from = page_meta(text, result.url, self.domain).true_from
+            self.versions[result.url] = PageVersion(result.url, true_from, tuple(found))
             self.candidates.extend(found)
             self.names.update(c.value for c in found if c.field == "legal_name" and isinstance(c.value, str))
 
     def add_claims(self) -> None:
-        """Research claims whose cited page was not read in browser text become candidates when they hold alone."""
+        """Research claims whose cited page was not read in browser text become candidates when they hold alone;
+        the candidates from one such URL are that URL's version, with no ``true_from`` (D-61, D-65)."""
         for field, raw_value, url, excerpt in self.cited:
             if url in self.read_ok:
                 continue
             found = claim_candidate(field, raw_value, url, excerpt, self.domain, self.retrieved_at)
-            if found is not None:
-                self.candidates.append(found)
+            if found is None:
+                continue
+            self.candidates.append(found)
+            gathered = self.versions.get(url)
+            if gathered is None or found not in gathered.candidates:
+                self.versions[url] = PageVersion(url, None, (*(gathered.candidates if gathered else ()), found))
 
     # --- provider calls -----------------------------------------------------------------------------------
 
