@@ -143,9 +143,16 @@ def score_dossier(dossier, domain, exp, idx):
 
 
 def build_checks(calls, domain, budget=80, path=None):
-    """path: "render" (KERNEL_* unset) applies D-58 (2): at most 4 searches beyond the domain one."""
+    """path: "render" (KERNEL_* unset) applies D-58 (2)/D-59 (2): at most 4 searches beyond the domain one.
+    path: "kernel" applies D-59 (1): no stop at the first empty search, so the domain search and all
+    6 domain+field searches (queries naming the domain) are made in every build."""
     issues = []
     searches = [c for c in calls if c["method"] == "search"]
+    if path == "kernel":
+        dom_q = sum(1 for c in searches if c.get("status") == 200 and domain in (c.get("query") or ""))
+        if dom_q < 7:
+            issues.append(f"{dom_q} successful searches naming the domain on the Kernel path "
+                          f"(D-59 (1): domain + 6 domain+field, no early stop)")
     if path == "render" and sum(1 for c in searches if c.get("status") == 200) > 5:
         issues.append(f"{sum(1 for c in searches if c.get('status') == 200)} searches on the render path (D-58: <= 1 + 4)")
     if path == "render" and any(c["provider"] == "kernel" for c in calls):

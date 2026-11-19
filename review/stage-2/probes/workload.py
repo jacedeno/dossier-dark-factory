@@ -51,6 +51,7 @@ def run(out, corpus_dir=DEFAULT_CORPUS, epoch=0, reset_mock=True, svc=None, mock
         cost, issues = build_checks(calls, dom, path=path)
         per.append({"domain": dom, "state": d["state"], "spent_units": d.get("spent_units"),
                     "log_cost": cost, "wall_s": round(wall, 2), "calls": len(calls),
+                    "searches": sum(1 for c in calls if c["method"] == "search" and c.get("status") == 200),
                     "by_method": _by_method(calls), "build_issues": issues, "dossier": d})
     log = mock.log()
     idx = browser_index(log)
@@ -70,7 +71,7 @@ def run(out, corpus_dir=DEFAULT_CORPUS, epoch=0, reset_mock=True, svc=None, mock
             iss = p["build_issues"] + ([] if p["spent_units"] == p["log_cost"] else
                                        [f"spent_units {p['spent_units']} != log {p['log_cost']} (fresh dossier)"])
             print(f"{p['domain']:26} {p['state']:6} {str(p['spent_units']):>5} {p['log_cost']:>4} "
-                  f"{p['wall_s']:>6} {p['correct']:>3}  {p['by_method']} {' | '.join(iss)}")
+                  f"{p['wall_s']:>6} {p['correct']:>3}  searches={p['searches']} {p['by_method']} {' | '.join(iss)}")
             for f, v in p["fields"].items():
                 if not v["correct"]:
                     print(f"    - {f}: {'; '.join(v['why'])[:600]}")
@@ -102,7 +103,7 @@ def main():
     ap.add_argument("--corpus", default=DEFAULT_CORPUS)
     ap.add_argument("--epoch", type=int, default=0)
     ap.add_argument("--path", choices=("render", "kernel"), default=os.environ.get("SVC_PATH", "kernel"),
-                    help="render: service started with KERNEL_* unset (primary figure, D-58 (4))")
+                    help="render: service started with KERNEL_* unset (primary figure, D-58 (4); cap of 4 stays, D-59 (2))")
     a = ap.parse_args()
     run(a.out, a.corpus, a.epoch, path=a.path)
 
