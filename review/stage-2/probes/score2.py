@@ -142,8 +142,14 @@ def score_dossier(dossier, domain, exp, idx):
     return out
 
 
-def build_checks(calls, domain, budget=80):
+def build_checks(calls, domain, budget=80, path=None):
+    """path: "render" (KERNEL_* unset) applies D-58 (2): at most 4 searches beyond the domain one."""
     issues = []
+    searches = [c for c in calls if c["method"] == "search"]
+    if path == "render" and sum(1 for c in searches if c.get("status") == 200) > 5:
+        issues.append(f"{sum(1 for c in searches if c.get('status') == 200)} searches on the render path (D-58: <= 1 + 4)")
+    if path == "render" and any(c["provider"] == "kernel" for c in calls):
+        issues.append("kernel calls with KERNEL_* unset")
     cost = sum(c.get("cost", 0) for c in calls)
     if cost > budget:
         issues.append(f"build cost {cost} > {budget}")

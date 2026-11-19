@@ -24,7 +24,7 @@ DEFAULT_CORPUS = "/home/geekendzone/repos/sf-buildathon-2026/challenges/dossier/
 
 
 def run(out, corpus_dir=DEFAULT_CORPUS, epoch=0, reset_mock=True, svc=None, mock=None,
-        token=None, domains=None, quiet=False):
+        token=None, domains=None, quiet=False, path=None):
     os.makedirs(out, exist_ok=True)
     corpus = load_corpus(corpus_dir)
     domains = domains or sorted(corpus)
@@ -48,7 +48,7 @@ def run(out, corpus_dir=DEFAULT_CORPUS, epoch=0, reset_mock=True, svc=None, mock
         log = mock.log()
         calls = log[seen:]
         seen = len(log)
-        cost, issues = build_checks(calls, dom)
+        cost, issues = build_checks(calls, dom, path=path)
         per.append({"domain": dom, "state": d["state"], "spent_units": d.get("spent_units"),
                     "log_cost": cost, "wall_s": round(wall, 2), "calls": len(calls),
                     "by_method": _by_method(calls), "build_issues": issues, "dossier": d})
@@ -74,6 +74,11 @@ def run(out, corpus_dir=DEFAULT_CORPUS, epoch=0, reset_mock=True, svc=None, mock
             for f, v in p["fields"].items():
                 if not v["correct"]:
                     print(f"    - {f}: {'; '.join(v['why'])[:600]}")
+        byf = {}
+        for p in per:
+            for f, v in p["fields"].items():
+                byf[f] = byf.get(f, 0) + (1 if v["correct"] else 0)
+        print("correct per field:", byf)
         print(f"total units {total}; correct fields {correct} of {nfields}; "
               f"units per correct field {upc:.3f}; max build {max(p['log_cost'] for p in per)}")
     res = {"total_units": total, "correct": correct, "fields": nfields,
@@ -96,8 +101,10 @@ def main():
     ap.add_argument("out")
     ap.add_argument("--corpus", default=DEFAULT_CORPUS)
     ap.add_argument("--epoch", type=int, default=0)
+    ap.add_argument("--path", choices=("render", "kernel"), default=os.environ.get("SVC_PATH", "kernel"),
+                    help="render: service started with KERNEL_* unset (primary figure, D-58 (4))")
     a = ap.parse_args()
-    run(a.out, a.corpus, a.epoch)
+    run(a.out, a.corpus, a.epoch, path=a.path)
 
 
 if __name__ == "__main__":

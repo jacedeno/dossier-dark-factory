@@ -48,6 +48,7 @@ rows stage 2 changes. One row per requirement.
 | S-16 | No plain (non-render) extracts, no Tavily, no Browserbase (D-40, D-12) | W `build_checks` | |
 | S-17 | Kernel session pool: never more than 4 open per provider (2 by D-41), sessions reused, a vanished session replaced, open answered 429 at the cap goes to the render fallback; no build hangs | Q-10: 4 sessions held open by the reviewer through WebRouter-less direct mock calls, then a build; Q-11 mock reset mid-life of the pool then another build | |
 | S-18 | Never load the same URL twice in a build (D-42) | W `build_checks` | |
+| S-19 | D-58: a failed Kernel open/load costs 0 and hands over to render without losing time; no retry loop on a dead Kernel (remembered per process, re-probed at most once a minute); enumeration stops at the first search with no new eligible URL; render path makes at most 4 searches beyond the domain search; research order on the render path is the measured winner of plans A/B (Kernel path keeps A) | W `build_checks` (search count per build, render-path cap); Q-15: Kernel vars set but Kernel sessions failing (`session` error fault) → wall time vs render path, number of Kernel opens per minute; I: the delivery's A/B measurement | |
 
 ## Rate limits
 
@@ -143,7 +144,7 @@ rows stage 2 changes. One row per requirement.
 | R-53' | R-53 80 units | still 80, with stage-2 costs (render 3/URL, kernel load 1) | W, every probe build | |
 | R-54' | R-54 §9 table | `spent_units` from the stage-2 cost table, equals the log | W | |
 | R-55' | R-55 never render | render allowed (3/URL); plain extracts not made (D-40) | W | |
-| R-56' | R-56 3.931 baseline | stage-2 baseline is the first accepted stage-2 measurement (brief §4) | W | |
+| R-56' | R-56 3.931 baseline | stage-2 baseline is the first accepted stage-2 measurement (brief §4); primary figure on the render path (`SVC_PATH=render`, KERNEL_* unset), secondary on the Kernel path (D-58 (4)) | W | |
 | R-57'..R-62' | export v1 | export v2 with candidates; v1 import accepted | S-80..S-85, S1 P-16 | |
 | R-64' | H stage 1 | H stage 2: `highest contiguous stage: 2`, `claimed stage: 2` | H | |
 | R-67' | docs describe stage 1 | docs in `stage-2/` describe stage 2 | S-02 | |
