@@ -249,3 +249,14 @@ WO-4 (pure, testable without the mock), WO-2, WO-3, WO-5, WO-6, WO-7.
 - **WO-8 (from D-30).** Make every build end within 10 s of its request when each call answers within
   1 s with any status, including permanent `rate_limit` on all methods, without losing fields when
   there are no faults. Add a probe or unit test for it, measure the cost workload again, and deliver.
+- **D-31 (snippet citations, amends D-16; reviewer question on 98a5027).** Against non-live providers,
+  whose snippet is documented as the first 300 characters of the page's prose:
+  (1) a lite snippet shorter than the cap is the whole prose and its sentences may be cited (as D-29);
+  (2) in a snippet at the cap, every sentence that the A.1 splitter closes *before* the cut (all but
+  the last) is a complete sentence of the prose and may be cited; the last, possibly cut, sentence is
+  never cited. Against live providers (`NIMBLE_BASE_URL` unset or host `sdk.nimbleway.com`) no search
+  snippet is ever cited: their snippet is not documented as a prefix of the prose, so the service
+  extracts the page and cites from the extracted text. Every snippet citation must still pass §4
+  (verbatim from served text for that URL, from prose, 1–500 characters) and Appendix A.
+- **WO-9 (from D-31).** Make sure live mode never cites from a search snippet (case 2 included); add a
+  unit test for it. Deliver with WO-8.
