@@ -1,0 +1,355 @@
+{
+ "domain": "quorvane-tiles.test",
+ "names": [
+  "Quorvane Tiles"
+ ],
+ "pages": [
+  {
+   "url": "https://quorvane-tiles.test/about",
+   "kind": null,
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "About Quorvane Tiles",
+   "text": "Quorvane Tiles makes ceramic floor tiles.\nQuorvane Tiles has been led by chief executive Ilse Marrow since 2019.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "quorvane-tiles.test"
+   }
+  },
+  {
+   "url": "https://www.quorvane-tiles.test/leadership",
+   "kind": null,
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": "2026-01-05 10:00:00Z",
+   "true_from": null,
+   "title": "Quorvane Tiles leadership",
+   "text": "Quorvane Tiles chief executive Ilse Marrow opened a second kiln.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "www.quorvane-tiles.test"
+   }
+  },
+  {
+   "url": "https://blog.quorvane-tiles.test/ceo-note",
+   "kind": null,
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": "2026-02-27T08:00:00Z",
+   "true_from": null,
+   "title": "A note from the Quorvane Tiles CEO",
+   "text": "Quorvane Tiles chief executive Bram Oduya wrote this note.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "blog.quorvane-tiles.test"
+   }
+  },
+  {
+   "url": "https://tileweekly-q.test/quorvane-profile",
+   "kind": "News",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": "2026-02-20T00:00:00Z",
+   "true_from": null,
+   "title": "Quorvane Tiles profile",
+   "text": "Quorvane Tiles is headquartered in Gdynia, according to the profile.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "tileweekly-q.test"
+   }
+  },
+  {
+   "url": "https://quorvane-tiles.test/offices-b",
+   "kind": "blog",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": "2026-01-01T01:00:00+01:00",
+   "true_from": null,
+   "title": "Quorvane Tiles offices B",
+   "text": "Quorvane Tiles is headquartered in Tarnow.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "quorvane-tiles.test"
+   }
+  },
+  {
+   "url": "https://quorvane-tiles.test/offices-a",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": "2026-01-01T00:00:00Z",
+   "true_from": null,
+   "title": "Quorvane Tiles offices A",
+   "text": "Quorvane Tiles is headquartered in Lubin.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "quorvane-tiles.test"
+   }
+  },
+  {
+   "url": "https://quorvane-tiles.test/Zeta-history",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Quorvane Tiles history Z",
+   "text": "Quorvane Tiles was founded in 2004 in a garage.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "quorvane-tiles.test"
+   }
+  },
+  {
+   "url": "https://quorvane-tiles.test/alpha-history",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Quorvane Tiles history A",
+   "text": "Quorvane Tiles was founded in 2001 by potters.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "quorvane-tiles.test"
+   }
+  },
+  {
+   "url": "https://quorvane-tiles.test/investors",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": "2024-03-01T15:30:00+05:30",
+   "true_from": null,
+   "title": "Quorvane Tiles investors",
+   "text": "Quorvane Tiles has raised $7 million from its founders.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "quorvane-tiles.test"
+   }
+  },
+  {
+   "url": "https://bizdir-q.test/quorvane-tiles",
+   "kind": "aggregator",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": "2026-02-25T10:00:00.250Z",
+   "true_from": null,
+   "title": "Quorvane Tiles company data",
+   "text": "Quorvane Tiles has raised $9 million in total.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "bizdir-q.test"
+   }
+  },
+  {
+   "url": "https://wire-q.test/quorvane-round",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Quorvane Tiles round",
+   "text": "Quorvane Tiles raised $8 million last spring.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "wire-q.test"
+   }
+  },
+  {
+   "url": "https://wire-q.test/quorvane-staff-2025",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": "2025-06-01T09:00:00-04:00",
+   "true_from": null,
+   "title": "Quorvane Tiles hiring",
+   "text": "Quorvane Tiles employs 120 people at two plants.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "wire-q.test"
+   }
+  },
+  {
+   "url": "https://wire-q.test/quorvane-staff-undated",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": "2026-02-30T00:00:00Z",
+   "true_from": null,
+   "title": "Quorvane Tiles studio",
+   "text": "Quorvane Tiles employs 40 people in its studio.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "wire-q.test"
+   }
+  },
+  {
+   "url": "https://wire-q.test/quorvane-staff-leap",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": "2016-12-31T23:59:60Z",
+   "true_from": null,
+   "title": "Quorvane Tiles leap",
+   "text": "Quorvane Tiles employs 30 people in Gdansk.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "wire-q.test"
+   }
+  },
+  {
+   "url": "https://wire-q.test/quorvane-staff-noseconds",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": "2026-01-10T10:00Z",
+   "true_from": null,
+   "title": "Quorvane Tiles weekends",
+   "text": "Quorvane Tiles employs 25 people on weekends.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "wire-q.test"
+   }
+  },
+  {
+   "url": "https://wire-q.test/quorvane-staff-nooffset",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": "2026-01-10T10:00:00",
+   "true_from": null,
+   "title": "Quorvane Tiles europe",
+   "text": "Quorvane Tiles employs 3000 people across Europe.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "wire-q.test"
+   }
+  },
+  {
+   "url": "https://registry-q.test/entity/q-17",
+   "kind": "filing",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": "2025-11-11T11:11:11Z",
+   "true_from": null,
+   "title": "Register entity q-17",
+   "text": "The registered name of Quorvane Tiles is Quorvane Tiles Oy.\nThe register also lists Quorvane Tiles AB as the legal entity.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "registry-q.test"
+   }
+  }
+ ],
+ "research": {
+  "nimble": {
+   "0": [],
+   "1": [],
+   "2": []
+  }
+ }
+}

@@ -1,0 +1,413 @@
+{
+ "domain": "brennick-audio.test",
+ "names": [
+  "Brennick Audio"
+ ],
+ "pages": [
+  {
+   "url": "https://brennick-audio.test/products/01",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Brennick Audio speaker 1",
+   "text": "Brennick Audio sells speaker model 1 through dealers.\nEach Brennick Audio speaker model 1 is tested by hand.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "brennick-audio.test"
+   }
+  },
+  {
+   "url": "https://brennick-audio.test/products/02",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Brennick Audio speaker 2",
+   "text": "Brennick Audio sells speaker model 2 through dealers.\nEach Brennick Audio speaker model 2 is tested by hand.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "brennick-audio.test"
+   }
+  },
+  {
+   "url": "https://brennick-audio.test/products/03",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Brennick Audio speaker 3",
+   "text": "Brennick Audio sells speaker model 3 through dealers.\nEach Brennick Audio speaker model 3 is tested by hand.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "brennick-audio.test"
+   }
+  },
+  {
+   "url": "https://brennick-audio.test/products/04",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Brennick Audio speaker 4",
+   "text": "Brennick Audio sells speaker model 4 through dealers.\nEach Brennick Audio speaker model 4 is tested by hand.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "brennick-audio.test"
+   }
+  },
+  {
+   "url": "https://brennick-audio.test/products/05",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Brennick Audio speaker 5",
+   "text": "Brennick Audio sells speaker model 5 through dealers.\nEach Brennick Audio speaker model 5 is tested by hand.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "brennick-audio.test"
+   }
+  },
+  {
+   "url": "https://brennick-audio.test/products/06",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Brennick Audio speaker 6",
+   "text": "Brennick Audio sells speaker model 6 through dealers.\nEach Brennick Audio speaker model 6 is tested by hand.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "brennick-audio.test"
+   }
+  },
+  {
+   "url": "https://brennick-audio.test/products/07",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Brennick Audio speaker 7",
+   "text": "Brennick Audio sells speaker model 7 through dealers.\nEach Brennick Audio speaker model 7 is tested by hand.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "brennick-audio.test"
+   }
+  },
+  {
+   "url": "https://brennick-audio.test/products/08",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Brennick Audio speaker 8",
+   "text": "Brennick Audio sells speaker model 8 through dealers.\nEach Brennick Audio speaker model 8 is tested by hand.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "brennick-audio.test"
+   }
+  },
+  {
+   "url": "https://brennick-audio.test/products/09",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Brennick Audio speaker 9",
+   "text": "Brennick Audio sells speaker model 9 through dealers.\nEach Brennick Audio speaker model 9 is tested by hand.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "brennick-audio.test"
+   }
+  },
+  {
+   "url": "https://brennick-audio.test/products/10",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Brennick Audio speaker 10",
+   "text": "Brennick Audio sells speaker model 10 through dealers.\nEach Brennick Audio speaker model 10 is tested by hand.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "brennick-audio.test"
+   }
+  },
+  {
+   "url": "https://brennick-audio.test/products/11",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Brennick Audio speaker 11",
+   "text": "Brennick Audio sells speaker model 11 through dealers.\nEach Brennick Audio speaker model 11 is tested by hand.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "brennick-audio.test"
+   }
+  },
+  {
+   "url": "https://brennick-audio.test/leadership",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Brennick Audio leadership",
+   "text": "Brennick Audio leadership is listed below.\nBrennick Audio is led by chief executive Corin Vale.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "brennick-audio.test"
+   },
+   "static_text": "Brennick Audio leadership is listed below.\nBrennick Audio chief executive Pell Arden signs every speaker."
+  },
+  {
+   "url": "https://brennick-audio.test/contact",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Brennick Audio contact",
+   "text": "Brennick Audio is headquartered in York.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "brennick-audio.test"
+   }
+  },
+  {
+   "url": "https://speakerdb-b.test/brennick-audio",
+   "kind": "aggregator",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": "2025-09-09T09:09:09Z",
+   "true_from": null,
+   "title": "Brennick Audio listing",
+   "text": "Brennick Audio employs 64 people according to its listing.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "speakerdb-b.test"
+   }
+  },
+  {
+   "url": "https://archive-b.test/brennick-1999",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": false,
+   "published_at": "2025-01-01T00:00:00Z",
+   "true_from": null,
+   "title": "Brennick Audio archive",
+   "text": "Brennick Audio is headquartered in Leeds.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "archive-b.test"
+   }
+  },
+  {
+   "url": "https://ledger-b.test/brennick-audio",
+   "kind": "filing",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": false,
+   "published_at": "2025-05-05T05:05:05Z",
+   "true_from": null,
+   "title": "Brennick Audio ledger",
+   "text": "Brennick Audio filed its yearly accounts on time.\nBrennick Audio was founded in 2011 as a repair shop.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "ledger-b.test"
+   }
+  },
+  {
+   "url": "https://events-b.test/brennick-launch",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": "2025-07-07T07:07:07Z",
+   "true_from": null,
+   "title": "Brennick Audio launch",
+   "text": "Pell Arden spoke at the launch of the new range.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "events-b.test"
+   }
+  }
+ ],
+ "research": {
+  "nimble": {
+   "0": [
+    {
+     "field": "hq_city",
+     "value": "Leeds",
+     "url": "https://archive-b.test/brennick-1999",
+     "excerpt": "Brennick Audio is headquartered in Leeds."
+    },
+    {
+     "field": "founded_year",
+     "value": 1999,
+     "url": "https://ledger-b.test/brennick-audio",
+     "excerpt": "Brennick Audio filed its yearly accounts on time."
+    },
+    {
+     "field": "ceo",
+     "value": "Pell Arden",
+     "url": "https://events-b.test/brennick-launch",
+     "excerpt": "Pell Arden spoke at the launch of the new range."
+    }
+   ],
+   "1": [
+    {
+     "field": "hq_city",
+     "value": "Leeds",
+     "url": "https://archive-b.test/brennick-1999",
+     "excerpt": "Brennick Audio is headquartered in Leeds."
+    },
+    {
+     "field": "founded_year",
+     "value": 1999,
+     "url": "https://ledger-b.test/brennick-audio",
+     "excerpt": "Brennick Audio filed its yearly accounts on time."
+    },
+    {
+     "field": "ceo",
+     "value": "Pell Arden",
+     "url": "https://events-b.test/brennick-launch",
+     "excerpt": "Pell Arden spoke at the launch of the new range."
+    }
+   ],
+   "2": [
+    {
+     "field": "hq_city",
+     "value": "Leeds",
+     "url": "https://archive-b.test/brennick-1999",
+     "excerpt": "Brennick Audio is headquartered in Leeds."
+    },
+    {
+     "field": "founded_year",
+     "value": 1999,
+     "url": "https://ledger-b.test/brennick-audio",
+     "excerpt": "Brennick Audio filed its yearly accounts on time."
+    },
+    {
+     "field": "ceo",
+     "value": "Pell Arden",
+     "url": "https://events-b.test/brennick-launch",
+     "excerpt": "Pell Arden spoke at the launch of the new range."
+    }
+   ]
+  }
+ }
+}

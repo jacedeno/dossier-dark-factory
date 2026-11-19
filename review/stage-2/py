@@ -1,0 +1,3 @@
+#!/bin/sh
+# Reviewer Python: review/.venv (playwright, httpx, pytest), host PYTHONHOME/PYTHONPATH removed.
+exec env -u PYTHONHOME -u PYTHONPATH "$(cd "$(dirname "$0")/.." && pwd)/.venv/bin/python" "$@"

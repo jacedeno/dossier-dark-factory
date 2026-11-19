@@ -1,0 +1,111 @@
+{
+ "domain": "calloway-mills.test",
+ "names": [
+  "Calloway Mills"
+ ],
+ "pages": [
+  {
+   "url": "https://calloway-mills.test/about",
+   "kind": "own",
+   "epochs": [
+    0,
+    1
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "About Calloway Mills",
+   "text": "Calloway Mills chief executive Ada Fenn joined in 2015.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "calloway-mills.test"
+   }
+  },
+  {
+   "url": "https://calloway-mills.test/about",
+   "kind": "own",
+   "epochs": [
+    2
+   ],
+   "searchable": true,
+   "published_at": "2026-02-01T00:00:00Z",
+   "true_from": null,
+   "title": "About Calloway Mills",
+   "text": "Calloway Mills chief executive Rob Tull joined in 2026.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "calloway-mills.test"
+   }
+  },
+  {
+   "url": "https://millnews-c.test/calloway-ceo",
+   "kind": "news",
+   "epochs": [
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": "2026-01-15T00:00:00Z",
+   "true_from": null,
+   "title": "Calloway Mills CEO",
+   "text": "Calloway Mills chief executive Rob Tull toured the plant.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "millnews-c.test"
+   }
+  },
+  {
+   "url": "https://calloway-mills.test/legal",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Calloway Mills legal",
+   "text": "The registered name of Calloway Mills is Calloway Mills Ltd.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "calloway-mills.test"
+   }
+  },
+  {
+   "url": "https://calloway-mills.test/imprint",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": "2026-01-20T00:00:00Z",
+   "true_from": null,
+   "title": "Calloway Mills imprint",
+   "text": "Calloway Mills is registered as Calloway Mills Limited.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "calloway-mills.test"
+   }
+  }
+ ],
+ "research": {
+  "nimble": {
+   "0": [],
+   "1": [],
+   "2": []
+  }
+ }
+}

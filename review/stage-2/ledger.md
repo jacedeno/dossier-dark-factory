@@ -1,0 +1,150 @@
+# Stage 2 requirement ledger
+
+Source: `challenges/dossier/spec/stage-2.md` (verbatim in the handoff) and `plan/stage-2/brief.md` at
+`295a4f050674abd3f219f9a63e5ed373c0ac2b96` (decisions D-33..D-56). Stage-1 requirements keep applying
+(`review/stage-1/ledger.md` R-01..R-69); the rows below are the stage-2 additions and the inherited
+rows stage 2 changes. One row per requirement.
+
+**How** names the check:
+- `H`: the provided harness check, `--mode isolated`, run by the reviewer.
+- `S1`: the stage-1 probe suite `review/stage-1/probes/probes.py` re-run against the stage-2 service
+  (every inherited R-row whose check is a P-number), with the stage-2 shape tolerated.
+- `Q-nn`: a stage-2 reviewer probe in `review/stage-2/probes/` (API probes `probes2.py`, browser
+  probes `ui.py`).
+- `W`: the cost workload `review/stage-2/probes/workload.py` (brief §4), scored by the oracle in
+  `review/stage-2/oracle/` (`stage2.py`, `evidence2.py`, self-tests `test_stage2.py`).
+- `I`: inspection of the delivered files.
+- `V`: the reviewer looking at the UI (screenshots at 375 px and 1280 px, kept under the verdict's
+  evidence folder outside the repository).
+
+**Evidence** is filled in per delivery and refers to the verdict file.
+
+## Delivery (job text, §2 additions)
+
+| # | Requirement | How | Evidence |
+|---|---|---|---|
+| S-01 | `stage-2/` is a complete, independently buildable service with `Dockerfile` and `RUN.md`; RUN.md's command builds and starts it from a clean checkout with no manual step | I: clean clone of the delivered commit, RUN.md followed literally (seat-prefixed names) | |
+| S-02 | `stage-2/` started as a copy of `stage-1/`, and no document in it still describes stage 1 (RUN.md, Dockerfile comments, image name, README text, module docstrings) | I: `git log -- stage-2/`; grep for `stage 1`, `stage-1`, `increment 1` and stage-1-only decisions in docs and docstrings | |
+| S-03 | Every provider request goes through WebRouter, including Kernel/Browserbase session opens; Playwright only drives the CDP URL WebRouter returned | I: grep for direct provider HTTP (`/browsers`, `/v1/sessions`, `nimble_python`, `httpx` to provider URLs); manifest lists `webrouter` with the extras used | |
+| S-04 | `KERNEL_*`/`BROWSERBASE_*` env vars honoured; base URLs passed in `provider_config`; service works with Kernel vars absent (render path) and with Tavily/Browserbase vars absent | W on both paths (`SVC_PATH=render`), Q-20 | |
+| S-05 | `stage-1/` unchanged (frozen); commits only by the implementer seat in `stage-2/` | I: `git diff 9ac966a -- stage-1/` empty; `git log --format='%an %ae' -- stage-2/` | |
+| S-06 | Image runs within 2 vCPU / 3 GiB, healthy within 60 s, no runtime outbound network except providers (Chromium is not needed in the image; Playwright reaches the mock's CDP) | Q-21: `--cpus 2 --memory 3g`, internal network with only the mock reachable, build ready | |
+
+## Page kind and publication time
+
+| # | Requirement | How | Evidence |
+|---|---|---|---|
+| S-10 | `Kind:` header with one of `own`, `filing`, `news`, `aggregator` gives the page's kind | W (sample pages all carry Kind), Q-01 probe corpus | |
+| S-11 | No `Kind` line, or an unlisted value (incl. case variants, D-34): `own` when the URL host normalised like a domain equals the company domain (`www.`, trailing dot, case), `aggregator` otherwise (subdomain → aggregator, D-36) | Q-01: probe corpus pages with no Kind, `Kind: News`, `Kind: blog`, `www.`/upper-case host, a subdomain host | |
+| S-12 | `Published:` RFC 3339 timestamp is the publication time; missing or invalid (space for `T`, no offset, no seconds, Feb 30, 24:00, leap second) → none (D-35). Duplicate header: first wins (D-34) | Q-01 probe corpus; oracle self-tests | |
+| S-13 | `published_at` output: RFC 3339 keeping the page's offset, `Z` as `+00:00`, fraction only if non-zero (D-35); null when none | W shape check; Q-01 (`+05:30` and `.250Z` pages) | |
+
+## Page text and web access
+
+| # | Requirement | How | Evidence |
+|---|---|---|---|
+| S-14 | Evidence is read from browser text (what a browser shows once loaded, nothing clicked); every excerpt is a prose sentence of the browser text served for its URL by its `provider` (log `load` or render `extract`) | W: `browser_index` check on every candidate and citation | |
+| S-15 | Browser-only pages: text that only a browser shows yields candidates; text that only the static extract serves does not | W (sample has 5 browser-only pages), Q-02 probe corpus page whose static and browser texts state different values | |
+| S-16 | No plain (non-render) extracts, no Tavily, no Browserbase (D-40, D-12) | W `build_checks` | |
+| S-17 | Kernel session pool: never more than 4 open per provider (2 by D-41), sessions reused, a vanished session replaced, open answered 429 at the cap goes to the render fallback; no build hangs | Q-10: 4 sessions held open by the reviewer through WebRouter-less direct mock calls, then a build; Q-11 mock reset mid-life of the pool then another build | |
+| S-18 | Never load the same URL twice in a build (D-42) | W `build_checks` | |
+
+## Rate limits
+
+| # | Requirement | How | Evidence |
+|---|---|---|---|
+| S-20 | Any call may be 429 (cost 0). Same call retried ≥ 1 s after its 429; at most 3 retries; never a 5xx to the client; build ends `ready` | Q-12: `rate_limit` fault on every method of nimble and kernel; weather on; build states, spend = log, no 5xx | |
+| S-21 | Time spent waiting after a 429 does not count toward the 10 s bound; a build under a 429 storm still gathers everything (correct fields as without the storm) and ends within 10 s + waits | Q-12: wall time minus (number of 429s × 1 s) ≤ 10 s; fields equal the fault-free oracle | |
+| S-22 | Under a 2 s delay fault on extract/search/session the build still ends within 10 s (D-20 kept) | Q-13 | |
+
+## Candidates
+
+| # | Requirement | How | Evidence |
+|---|---|---|---|
+| S-30 | Each field has `candidates`; every value a page of the evidence supports is a candidate, once per page; exact keys `value, url, excerpt, provider, kind, published_at, retrieved_at, selected` | W candidate-set equality with the oracle (url, value, kind, published_at) | |
+| S-31 | The evidence holds every page a research claim cites (searchable or not), read like any page, whether or not the claim's citation supports it; an unsupporting claim is not a candidate | W (sample: 9 non-searchable cited pages); Q-03 probe corpus: a cited non-searchable page stating a second value; a claim whose excerpt does not support it | |
+| S-32 | The evidence holds every page any search naming the company could return, including pages beyond the first 10 results of the domain query and third-party pages that name the company | W; Q-04 probe corpus company with > 10 pages naming it | |
+| S-33 | `retrieved_at` = the build's `researched_at` | W shape check | |
+| S-34 | `selected` true on exactly the first candidate; `candidates` in rule order; `[]` and `unknown` when none | W | |
+| S-35 | `candidates` are those of the last build that completed `ready`; a failed build keeps the previous candidates (D-46) | Q-14: ready build, then all-provider error fault refresh → failed, candidates unchanged | |
+| S-36 | Values equal as JSON values after trimming strings are the same value | oracle; Q-02 (value with surrounding whitespace in a sentence is not producible by Appendix A, so I) | |
+
+## Selection rule and status
+
+| # | Requirement | How | Evidence |
+|---|---|---|---|
+| S-40 | Authority: `own` = `filing` > `news` > `aggregator` (imported null kind = aggregator); lower authority selected only without higher | W; Q-05 probe corpus: newer aggregator vs older own | |
+| S-41 | Recency within authority: later `published_at` higher, comparing instants across offsets; no time ranks below every candidate with one | Q-05: same instant in two offsets; own with and without time | |
+| S-42 | URL tie-break by code point (upper case before lower case), then provider order, then value (integers numerically) | Q-05: two equal-time own pages whose URLs differ only in case; oracle self-tests | |
+| S-43 | `value` = selected candidate's value; `citations` = every candidate with that value, in rank order (no cap, D-38) | W | |
+| S-44 | Same candidates always give the same value (deterministic across refreshes and providers) | Q-06: three refreshes in one epoch, identical fields; Kernel path vs render path give the same value | |
+| S-45 | `status`: `known` (all candidates one value), `contested` (two or more values; value and citations still set), `unknown` (none; value null) | W | |
+| S-46 | Transitions across epochs: known → contested → known follow the newest ready build | Q-07: build in epoch 0, `POST /_mock/epoch 1`, refresh, compare each with the oracle of that epoch | |
+| S-47 | `GET /dossiers` unchanged; `legal_name` is the selected value (also for a contested legal name) | Q-08 | |
+
+## Screens and routing
+
+| # | Requirement | How | Evidence |
+|---|---|---|---|
+| S-50 | Routes reachable by URL: `/`, `/dossiers/{domain}`, `/dossiers/{domain}/evidence`, `/contested`, `/signup`, `/login`; other screens reachable through the UI | Q-30 (Playwright) | |
+| S-51 | `/dossiers/{domain}` returns the UI for `Accept: text/html`, JSON otherwise (no Accept, `*/*`, `application/json`); API errors unchanged | Q-31 (httpx) | |
+| S-52 | Browser routes normalise the domain (`WWW.Acme.TEST.`) and show the normalised domain; invalid domain → not-found / empty state | Q-32 | |
+| S-53 | Signup/login testids; `auth-error` present only when there is an error; `current-user` with display name on every screen when signed in; `logout-button` | Q-33 | |
+| S-54 | List `/`: `research-domain`, `research-submit` (POST /dossiers), `research-error` on refusal incl. invalid domain, `dossier-search` filters like `q`, `dossier-list` ordered by domain, `dossier-item-{domain}` with `data-state`, domain and legal name text, link to the dossier; `empty-dossiers` | Q-34 | |
+| S-55 | Research success (202/200) opens `/dossiers/{normalised}`; an existing dossier (also one created by another client after the list was read) opens it and starts no build | Q-35 (mock log: no new build) | |
+| S-56 | Dossier screen: `dossier-domain` exact text, `dossier-state` exact text, `dossier-spent` with `data-units`, `dossier-researched-at` (absent when null), six `field-{field}` in §4 order with `data-status`, `field-value-{field}` with `data-value` (present only when non-null), `field-contested-{field}` only when contested, `field-citations-{field}`, `citation-{field}-{n}` with excerpt text, link `href` = url, `data-provider`; `dossier-evidence-link`; `dossier-refresh`; `refresh-error`; `refresh-uncertain`; `dossier-reload`; `dossier-not-found` | Q-36: every testid against the API JSON of the same dossier | |
+| S-57 | While `building`, re-reads at least every 2 s and shows the new fields without manual reload | Q-37: request timestamps of GETs while building (delay fault keeps it building ≥ 6 s) | |
+| S-58 | Evidence screen: six `evidence-{field}`, `candidate-{field}-{n}` in API order with formatted value + excerpt text and `data-value`, `data-provider`, `data-kind`, `data-url`, `data-published-at` (empty when null), `data-selected`; `evidence-empty-{field}` | Q-38 | |
+| S-59 | Contested screen: `contested-list` ordered by domain then field order; `contested-item-{domain}-{field}` with `data-value` (selected), text with domain, field and every distinct candidate value, link to evidence; `empty-contested` | Q-39 | |
+
+## Refresh, competing clients, lost responses
+
+| # | Requirement | How | Evidence |
+|---|---|---|---|
+| S-60 | After any successful action the page shows the new state without manual reload; navigation waits for the write to succeed | Q-40: route interception delays POST response 3 s; URL must not change before it arrives | |
+| S-61 | `dossier-reload` re-reads without starting a build; latest read wins with out-of-order responses (also polling reads) | Q-41: intercept GETs, hold the first, release the second then the first; screen shows the second's data | |
+| S-62 | A refresh while another client's build runs is 202 and the screen follows that build to its end | Q-42 | |
+| S-63 | Lost research/refresh response (network abort, also after commit) shows `*-uncertain` with text, not `*-error`; retry reuses the same key and body; success clears both, shows the dossier, at most one build | Q-43: Playwright aborts the response after the server committed; retry; mock log build count; captured Idempotency-Key equality | |
+| S-64 | Refusals show `*-error` (e.g. invalid domain 422, refresh 404) | Q-34, Q-36 | |
+
+## Product and visual quality
+
+| # | Requirement | How | Evidence |
+|---|---|---|---|
+| S-70 | No horizontal page scrolling at 375 px and at 1280 px on every route and state | Q-44: `scrollWidth <= clientWidth` on every screen and state | |
+| S-71 | Inputs have visible labels; keyboard focus apparent; sufficient contrast (WCAG AA 4.5:1 text) | Q-45: label association, Tab order with focus-ring style change, computed-colour contrast of text elements | |
+| S-72 | Value and status are the clearest information; citations beside them as quoted excerpts linking to their URL; known/unknown/contested/building/failed/loading/success/refused/uncertain visually distinct | V at 375 px and 1280 px in every named state | |
+| S-73 | People-first formatting: names, years, headcount ranges, money, timestamps; technical identifiers only where useful; status, provider, kind and publication time understandable without raw API data | V | |
+| S-74 | Considered empty, loading and error states; consistent navigation across routes; primary actions (research, refresh) easy to identify | V | |
+| S-75 | No CDN or runtime fetch of assets (D-49) | I; Q-21 internal network | |
+
+## Upgrade (export/import)
+
+| # | Requirement | How | Evidence |
+|---|---|---|---|
+| S-80 | A stage-2 service accepts an export of our stage-1 service (frozen `stage-1/` at 9ac966a) | Q-50: stage-1 image builds dossiers, export, import into stage-2 → 204 | |
+| S-81 | A browser signed in before the export/import stays signed in afterwards (token issued by stage 1 and by stage 2 before the import, D-48) | Q-50 + Q-51 (Playwright session continues; API 200 with both tokens) | |
+| S-82 | Imported dossiers appear in the list and on their screens; each imported field gains one candidate per page whose served text supported a value in the last ready stage-1 build, excerpt from that text, provider that served it, kind/published as recorded or null, `retrieved_at` = `researched_at`; value/status/citations follow the rule | Q-50: compare with the stage-1 export's citations and the stage-1 build's mock log | |
+| S-83 | A research/refresh whose response was lost before export stays retryable after import with the same key and body; the UI recovers the original response and shows the imported dossier | Q-52: (a) API: POST with key K on the stage-1 service, response discarded, export, import into stage-2, same K and body → 200 with the original body, no build; (b) Playwright on stage 2: lose the response, export, reset, import, retry from the same page → original response, dossier shown | |
+| S-84 | The next completed build replaces imported candidates | Q-50: refresh after import, candidates are the new build's | |
+| S-85 | Export format v2 round-trips candidates; v1 and v2 imports validated atomically; invalid → 422 and unchanged | Q-53 | |
+
+## Inherited stage-1 rows changed by stage 2
+
+| # | Was | Now | How | Evidence |
+|---|---|---|---|---|
+| R-19' | R-19 two statuses | three statuses; `{value,status,citations,candidates}` | W, S-45 | |
+| R-20' | R-20 excerpt from any served text (D-16 snippet, D-29, D-31) | excerpt only from browser text; snippet/plain-extract sources withdrawn (D-37) | W, S-14 | |
+| R-21' | R-21 | unchanged rule, now applied to every candidate and citation | W | |
+| R-22' | R-22 known iff evidence supports | evidence now includes research-cited pages; status per S-45 | W | |
+| R-23' | R-23 one value, D-17 most pages wins | rule of S-40..S-43; D-17 withdrawn | W | |
+| R-25' | R-25 research fallback only | one research run in every build (D-43) | W `build_checks` | |
+| R-47' | R-47 10 s bound | 10 s excluding 429 waits | S-21, S-22 | |
+| R-53' | R-53 80 units | still 80, with stage-2 costs (render 3/URL, kernel load 1) | W, every probe build | |
+| R-54' | R-54 §9 table | `spent_units` from the stage-2 cost table, equals the log | W | |
+| R-55' | R-55 never render | render allowed (3/URL); plain extracts not made (D-40) | W | |
+| R-56' | R-56 3.931 baseline | stage-2 baseline is the first accepted stage-2 measurement (brief §4) | W | |
+| R-57'..R-62' | export v1 | export v2 with candidates; v1 import accepted | S-80..S-85, S1 P-16 | |
+| R-64' | H stage 1 | H stage 2: `highest contiguous stage: 2`, `claimed stage: 2` | H | |
+| R-67' | docs describe stage 1 | docs in `stage-2/` describe stage 2 | S-02 | |
+| R-68' | unit tests WO-4 | unit tests for the candidate engine (WO-2), not from corpus text | I | |
