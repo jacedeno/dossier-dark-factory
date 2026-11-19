@@ -46,7 +46,7 @@ COST_SEARCH_LITE = 1
 COST_EXTRACT = 1
 COST_RESEARCH = 25
 MAX_RESULTS = 10
-# Nimble's lite search returns the first 300 characters of a page's prose; a shorter snippet is the whole prose.
+# The mock's lite search returns the first 300 characters of a page's prose; a shorter snippet is the whole prose.
 LITE_SNIPPET_LIMIT = 300
 
 CALL_TIMEOUT = 45.0  # per request; never below the 30 s the spec requires against live providers
@@ -157,7 +157,8 @@ class _Build:
                 self.seen_urls.add(url)
                 snippet = result.content or ""
                 complete = not self.live and len(snippet) < LITE_SNIPPET_LIMIT
-                self.supports.extend(snippet_supports(url, snippet, complete, self.domain, PROVIDER))
+                if not self.live:  # a live snippet is not a prefix of the prose: never cited (D-31)
+                    self.supports.extend(snippet_supports(url, snippet, complete, self.domain, PROVIDER))
                 if not complete and names_company(f"{result.title}\n{snippet}", self.domain):
                     to_extract.append(url)
         return to_extract

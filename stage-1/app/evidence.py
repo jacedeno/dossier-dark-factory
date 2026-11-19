@@ -40,9 +40,10 @@ def page_supports(url: str, text: str, domain: str, provider: str) -> list[Suppo
 
 
 def snippet_supports(url: str, snippet: str, complete: bool, domain: str, provider: str) -> list[Support]:
-    """Supporting excerpts in a search snippet of a page's prose.
+    """Supporting excerpts in a mock lite snippet, a prefix of the page's prose (decision D-31).
 
-    A snippet that may have been cut short loses its last sentence, which may be cut mid-way.
+    A snippet shorter than the cap is the whole prose. In one at the cap, the last sentence may have been
+    cut and is never read. Live snippets are not prefixes of the prose and are never passed here.
     """
     found = sentences(snippet)
     if not complete:

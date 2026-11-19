@@ -175,11 +175,24 @@ def test_research_claims_are_kept_only_when_their_excerpt_supports_them():
     assert outcome.fields["headcount_range"]["value"] == "51-200"
 
 
-def test_live_snippets_are_never_trusted_whole():
-    router = FakeRouter(results={DOMAIN: [Result("https://a.test/1", "Acme Robotics was founded in 2014.")]},
+def test_live_snippets_are_never_cited():
+    snippet = "Acme Robotics was founded in 2014. Acme Robotics raised $12M. Acme Robotics " + "v" * 300
+    router = FakeRouter(results={DOMAIN: [Result("https://a.test/1", "Acme Robotics was founded in 2014."),
+                                          Result("https://a.test/2", snippet)]},
                         pages={"https://a.test/1": "Acme Robotics was founded in 2014. It makes arms."})
-    _, _, calls = run(router, live=True)
-    assert ("extract", "https://a.test/1") in calls
+    outcome, _, calls = run(router, live=True)
+    assert ("extract", "https://a.test/1") in calls and ("extract", "https://a.test/2") in calls
+    # a.test/2 has no extracted page: its snippet sentences, closed before the cut, are still not cited
+    assert outcome.fields["funding_total"]["status"] == "unknown"
+    assert [c["url"] for c in outcome.fields["founded_year"]["citations"]] == ["https://a.test/1"]
+
+
+def test_mock_snippet_at_the_cap_cites_its_closed_sentences_only():
+    snippet = "Acme Robotics raised $12M. " + "Acme Robotics was founded in " + "x" * 300
+    router = FakeRouter(results={DOMAIN: [Result("https://a.test/1", snippet[:research.LITE_SNIPPET_LIMIT])]})
+    outcome, _, _ = run(router)
+    assert outcome.fields["funding_total"]["citations"][0]["excerpt"] == "Acme Robotics raised $12M."
+    assert outcome.fields["founded_year"]["status"] == "unknown"
 
 
 def test_value_with_most_pages_wins_and_cites_only_its_excerpts():
