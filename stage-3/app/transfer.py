@@ -1,44 +1,61 @@
-"""State export and import (stage-1.md §10; stage-2.md "Existing clients after an upgrade"; decisions D-22,
-D-47).
+"""State export and import (stage-1.md §10; stage-2.md "Existing clients after an upgrade"; stage-3.md
+"Upgrades"; decisions D-22, D-47, D-48, D-57, D-60, D-72).
 
-The exported ``state`` object is this service's own format: users with their password hashes, bearer
-tokens, dossiers as of their last completed build with every field's candidates, and completed
-idempotent requests. ``format_version`` stays 1, as stage-1.md §10 requires; the state itself carries
-``schema: 2``. Import takes that state and the stage-1 service's (no ``schema``, fields without
-candidates). Import checks every part of the payload and builds a fresh :class:`State`, so an invalid
-payload changes nothing.
+The exported ``state`` object is this service's own format, ``schema: 3``: users with their password
+hashes, bearer tokens, completed idempotent requests, the change feed with its counter, and each dossier
+with its current fields, its build records (with every ready build's page versions) and its history.
+``format_version`` stays 1, as stage-1.md §10 requires. A dossier exported while it builds is exported as
+of its last completed build, the running build as failed with the units it has spent so far, as a stop
+would leave it.
 
-Imported fields are always derived again from their candidates by the selection rule. A stage-1
-field's candidates are its exported citations, the served text the stage-1 export records: one per
-distinct citation URL (its first excerpt), with the field's value and the citation's provider, no kind
-and no publication time, retrieved at the dossier's ``researched_at``.
+Import takes that state, our stage-2 service's (``schema: 2``) and our stage-1 service's (no ``schema``).
+It checks every part of the payload and builds a fresh :class:`State`, so an invalid payload changes
+nothing. A stage-3 state comes back as it was exported: its builds, history and feed, and fields derived
+again from its last ready build. A stage-1 or stage-2 dossier records only its last ready state, so it
+becomes one ready build at its ``researched_at`` (none when that is null) carrying all of its
+``spent_units``, each candidate URL one page version, every candidate with no ``true_from`` and
+``learned_at`` its ``retrieved_at``; each field with a value gets one ``initial`` history entry learned
+at ``researched_at``; ``executives`` is unknown with no history. A stage-1 field's candidates are its
+exported citations: one per distinct citation URL (its first excerpt), with the field's value and the
+citation's provider, no kind and no publication time, retrieved at the dossier's ``researched_at``.
 """
 
 from __future__ import annotations
 
 from typing import Any
 
+from app import codec
 from app.candidates import Candidate, decide_fields
-from app.clock import parse_timestamp
 from app.domains import normalise_domain
 from app.http import ApiError, validation
-from app.pages import KINDS, parse_published
+from app.pages import KINDS, parse_date, parse_published
 from app.passwords import is_valid_hash
-from app.state import Dossier, IdempotentRecord, State, User, email_key
-from app.support import ALL_FIELDS, FIELDS
+from app.state import BuildRecord, Dossier, HistoryEntry, IdempotentRecord, State, User, email_key, empty_history
+from app.support import ALL_FIELDS, EXECUTIVES, FIELDS, TITLES
+from app.timeline import CHANGE, CORRECTION, INITIAL, PageVersion, history_entry
 
 TRACK = "dossier"
 FORMAT_VERSION = 1  # stage-1.md §10: the document's version never changes
-STATE_SCHEMA = 2  # this service's state format; the stage-1 service's state has no schema key
-STAGE1_SCHEMA = 1
-IMPORTED_SCHEMAS = (STAGE1_SCHEMA, STATE_SCHEMA)
+STATE_SCHEMA = 3  # this service's state format
+STAGE1_SCHEMA, STAGE2_SCHEMA = 1, 2  # the stage-1 service's state has no schema key
+IMPORTED_SCHEMAS = (STAGE1_SCHEMA, STAGE2_SCHEMA, STATE_SCHEMA)
 COMPLETED_STATES = ("ready", "failed")
 INTEGER_FIELDS = ("founded_year", "funding_total")
+
+
+# --- export -------------------------------------------------------------------------------------------
 
 
 def export_document(state: State) -> dict[str, Any]:
     """A snapshot of the state, taken without awaiting, so later writes cannot change it."""
     return {"track": TRACK, "format_version": FORMAT_VERSION, "state": _export_state(state)}
+
+
+def _export_build(record: BuildRecord) -> dict[str, Any]:
+    exported = codec.build_json(record)
+    if record.outcome is None:  # still running: exported as a stop would leave it
+        exported["outcome"] = "failed"
+    return exported
 
 
 def _export_dossier(dossier: Dossier) -> dict[str, Any]:
@@ -51,23 +68,26 @@ def _export_dossier(dossier: Dossier) -> dict[str, Any]:
         "fields": dossier.fields,
         "researched_at": dossier.researched_at,
         "spent_units": dossier.spent_units,
+        "builds": [_export_build(b) for b in dossier.builds],
+        "history": {name: [codec.history_json(h) for h in entries] for name, entries in dossier.history.items()},
     }
 
 
 def _export_state(state: State) -> dict[str, Any]:
     return {
         "schema": STATE_SCHEMA,
-        "users": [{"id": u.id, "email": u.email, "password_hash": u.password_hash, "display_name": u.display_name}
-                  for u in state.users.values()],
+        "users": [codec.user_json(u) for u in state.users.values()],
         "tokens": dict(state.tokens),
         "dossiers": [_export_dossier(d) for d in state.dossiers.values()],
         "idempotency": [{"user_id": user_id, "method": method, "path": path, "key": key,
                          "body": record.body, "response": record.response}
                         for (user_id, method, path, key), record in state.idempotency.items()],
+        "changes": list(state.feed),
+        "feed_seq": state.feed_seq,
     }
 
 
-# --- import -------------------------------------------------------------------------------------------
+# --- checks -------------------------------------------------------------------------------------------
 
 
 def _invalid(message: str) -> ApiError:
@@ -99,8 +119,30 @@ def _is_int(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool)
 
 
+def _count(entry: dict[str, Any], name: str, what: str, low: int = 0) -> int:
+    value = entry.get(name)
+    _require(_is_int(value) and value >= low, f"{what}.{name} must be an integer of at least {low}")
+    return value
+
+
+def _timestamp(value: Any, what: str, nullable: bool = False) -> str | None:
+    if value is None and nullable:
+        return None
+    _require(isinstance(value, str) and parse_published(value) is not None, f"{what} must be an RFC 3339 timestamp")
+    return value
+
+
+def _date(value: Any, what: str) -> str | None:
+    _require(value is None or (isinstance(value, str) and parse_date(value) is not None),
+             f"{what} must be a YYYY-MM-DD date or null")
+    return value
+
+
 def _check_value(name: str, value: Any) -> None:
     _require(_is_int(value) if name in INTEGER_FIELDS else isinstance(value, str), f"field {name} has a wrong value type")
+
+
+# --- stage-1 and stage-2 state ----------------------------------------------------------------------------
 
 
 def _v1_candidates(name: str, field: Any, retrieved_at: Any) -> list[Candidate]:
@@ -118,7 +160,7 @@ def _v1_candidates(name: str, field: Any, retrieved_at: Any) -> list[Candidate]:
         citation = _object(citation, "citation")
         url, excerpt, provider = (_string(citation, key, "citation") for key in ("url", "excerpt", "provider"))
         if url not in found:
-            found[url] = Candidate(name, value, url, excerpt, provider, None, None, retrieved_at)
+            found[url] = Candidate(name, value, url, excerpt, provider, None, None, retrieved_at, None, retrieved_at)
     return list(found.values())
 
 
@@ -130,13 +172,149 @@ def _v2_candidates(name: str, field: Any) -> list[Candidate]:
         _check_value(name, entry.get("value"))
         kind = entry.get("kind")
         _require(kind is None or kind in KINDS, "candidate kind must be a page kind or null")
-        published_at = entry.get("published_at")
-        _require(published_at is None or (isinstance(published_at, str) and parse_published(published_at)
-                                          is not None), "candidate published_at must be a timestamp or null")
+        published_at = _timestamp(entry.get("published_at"), "candidate published_at", nullable=True)
+        retrieved_at = _string(entry, "retrieved_at", "candidate")
         found.append(Candidate(name, entry["value"], _string(entry, "url", "candidate"),
                                _string(entry, "excerpt", "candidate"), _string(entry, "provider", "candidate"),
-                               kind, published_at, _string(entry, "retrieved_at", "candidate")))
+                               kind, published_at, retrieved_at, None, retrieved_at))
     return found
+
+
+def _upgraded_dossier(entry: dict[str, Any], schema: int, domain: str, state: str) -> Dossier:
+    """A stage-1 or stage-2 dossier as one ready build at its researched_at (D-72)."""
+    fields = _object(entry.get("fields"), "dossier fields")
+    _require(set(fields) == set(FIELDS), "dossier must have the six fields")
+    researched_at = _timestamp(entry.get("researched_at"), "researched_at", nullable=True)
+    spent = _count(entry, "spent_units", "dossier")
+    candidates: list[Candidate] = []
+    for name in FIELDS:
+        candidates.extend(_v1_candidates(name, fields[name], researched_at) if schema == STAGE1_SCHEMA
+                          else _v2_candidates(name, fields[name]))
+    dossier = Dossier(id=_string(entry, "id", "dossier"), domain=domain, state=state, researched_at=researched_at,
+                      spent_units=spent, completed_state=state)
+    if researched_at is None:
+        _require(not candidates, "a dossier with candidates must have researched_at")
+        return dossier
+    by_url: dict[str, list[Candidate]] = {}
+    for candidate in candidates:
+        by_url.setdefault(candidate.url, []).append(candidate)
+    record = BuildRecord(number=1, time=researched_at, outcome="ready", units=spent,
+                         versions=[PageVersion(url, None, tuple(found)) for url, found in by_url.items()])
+    dossier.builds.append(record)
+    dossier.fields = decide_fields(candidates)
+    for name in ALL_FIELDS:
+        field = dossier.fields[name]
+        if field["value"] is not None:
+            field["learned_at"] = researched_at
+            dossier.history[name].append(HistoryEntry(record.number, history_entry(INITIAL, field)))
+    return dossier
+
+
+# --- stage-3 state --------------------------------------------------------------------------------------
+
+
+def _v3_candidate(raw: Any, domain_check: str) -> Candidate:
+    raw = _object(raw, f"candidate of {domain_check}")
+    name = raw.get("field")
+    _require(name in ALL_FIELDS, "candidate field must be a dossier field")
+    if name == EXECUTIVES:
+        _require(raw.get("title") in TITLES, "an executives candidate must have a title")
+        _require(isinstance(raw.get("value"), str), "an executives candidate's value must be a name")
+    else:
+        _require("title" not in raw, "only executives candidates have a title")
+        _check_value(name, raw.get("value"))
+    for key in ("url", "excerpt", "provider"):
+        _string(raw, key, "candidate")
+    _require(raw.get("kind") is None or raw.get("kind") in KINDS, "candidate kind must be a page kind or null")
+    _timestamp(raw.get("published_at"), "candidate published_at", nullable=True)
+    _timestamp(raw.get("retrieved_at"), "candidate retrieved_at")
+    _timestamp(raw.get("learned_at"), "candidate learned_at")
+    _date(raw.get("true_from"), "candidate true_from")
+    return codec.candidate_from_json(raw)
+
+
+def _v3_build(raw: Any, number: int, domain: str) -> BuildRecord:
+    raw = _object(raw, "build")
+    _require(raw.get("number") == number, "builds must be numbered 1, 2, ... in order")
+    _timestamp(raw.get("time"), "build time")
+    _require(raw.get("outcome") in COMPLETED_STATES, "build outcome must be ready or failed")
+    _count(raw, "units", "build")
+    versions = _list(raw.get("versions"), "build versions")
+    _require(raw["outcome"] == "ready" or not versions, "only a ready build has page versions")
+    urls = set()
+    for version in versions:
+        version = _object(version, "page version")
+        url = _string(version, "url", "page version")
+        _require(url not in urls, "a build has one version per URL")
+        urls.add(url)
+        _date(version.get("true_from"), "page version true_from")
+        for candidate in _list(version.get("candidates"), "page version candidates"):
+            _require(_v3_candidate(candidate, domain).url == url, "a version's candidates come from its URL")
+    return codec.build_from_json(raw)
+
+
+def _v3_history(raw: Any, builds: list[BuildRecord]) -> dict[str, list[HistoryEntry]]:
+    raw = _object(raw, "history")
+    _require(set(raw) == set(ALL_FIELDS), "history must list the seven fields")
+    ready = {b.number for b in builds if b.ready}
+    history = empty_history()
+    for name in ALL_FIELDS:
+        last = 0
+        for entry in _list(raw[name], f"history of {name}"):
+            entry = _object(entry, "history entry")
+            build = entry.get("build")
+            _require(_is_int(build) and build in ready and build >= last, "history entries follow ready builds")
+            last = build
+            _require(entry.get("type") in (INITIAL, CHANGE, CORRECTION), "history entry type")
+            _require(set(entry) == {"build", "type", "value", "true_from", "learned_at", "citations"},
+                     "history entry keys")
+            _date(entry.get("true_from"), "history entry true_from")
+            _timestamp(entry.get("learned_at"), "history entry learned_at", nullable=True)
+            _list(entry.get("citations"), "history entry citations")
+            history[name].append(codec.history_from_json(entry))
+    return history
+
+
+def _v3_dossier(entry: dict[str, Any], domain: str, state: str) -> Dossier:
+    _object(entry.get("fields"), "dossier fields")
+    builds = [_v3_build(raw, i + 1, domain) for i, raw in enumerate(_list(entry.get("builds"), "builds"))]
+    history = _v3_history(entry.get("history"), builds)
+    dossier = Dossier(id=_string(entry, "id", "dossier"), domain=domain, state=state,
+                      researched_at=_timestamp(entry.get("researched_at"), "researched_at", nullable=True),
+                      spent_units=_count(entry, "spent_units", "dossier"), completed_state=state, builds=builds,
+                      history=history)
+    ready = dossier.ready_builds()
+    _require((dossier.researched_at is None) == (not ready), "researched_at must be the last ready build's time")
+    if ready:
+        _require(dossier.researched_at == ready[-1].time, "researched_at must be the last ready build's time")
+        dossier.fields = decide_fields(ready[-1].candidates())
+        for name in ALL_FIELDS:
+            field = dossier.fields[name]
+            if field["value"] is not None:
+                _require(bool(history[name]), f"field {name} with a value must have a history")
+                field["learned_at"] = history[name][-1].entry["learned_at"]
+    return dossier
+
+
+def _v3_feed(raw_feed: Any, raw_seq: Any, dossiers: dict[str, Dossier]) -> tuple[list[dict[str, Any]], int]:
+    feed = []
+    last = 0
+    for entry in _list(raw_feed, "changes"):
+        entry = _object(entry, "change")
+        _require(set(entry) == {"seq", "domain", "field", "type", "from", "to", "true_from", "learned_at"},
+                 "change keys")
+        _require(_is_int(entry["seq"]) and entry["seq"] > last, "change seq must be positive and increasing")
+        last = entry["seq"]
+        _require(entry["domain"] in dossiers, "a change must belong to an imported dossier")
+        _require(entry["field"] in ALL_FIELDS and entry["type"] in (CHANGE, CORRECTION), "change field and type")
+        _date(entry["true_from"], "change true_from")
+        _timestamp(entry["learned_at"], "change learned_at")
+        feed.append(entry)
+    _require(_is_int(raw_seq) and raw_seq >= last, "feed_seq must be an integer at least the last seq")
+    return feed, raw_seq
+
+
+# --- import -----------------------------------------------------------------------------------------------
 
 
 def _import_dossier(entry: Any, schema: int) -> Dossier:
@@ -145,19 +323,8 @@ def _import_dossier(entry: Any, schema: int) -> Dossier:
     _require(normalise_domain(domain) == domain, "dossier domain must be normalised")
     state = entry.get("state")
     _require(state in COMPLETED_STATES, "dossier state must be ready or failed")
-    fields = _object(entry.get("fields"), "dossier fields")
-    _require(set(fields) in (set(FIELDS), set(ALL_FIELDS)), "dossier must have the six or seven fields")
-    researched_at = entry.get("researched_at")
-    _require(researched_at is None or (isinstance(researched_at, str) and parse_timestamp(researched_at) is not None),
-             "researched_at must be a timestamp or null")
-    spent = entry.get("spent_units")
-    _require(_is_int(spent) and spent >= 0, "spent_units must be a non-negative integer")
-    candidates: list[Candidate] = []
-    for name in FIELDS:
-        candidates.extend(_v1_candidates(name, fields[name], researched_at) if schema == STAGE1_SCHEMA
-                          else _v2_candidates(name, fields[name]))
-    return Dossier(id=_string(entry, "id", "dossier"), domain=domain, state=state, fields=decide_fields(candidates),
-                   researched_at=researched_at, spent_units=spent, completed_state=state)
+    return _v3_dossier(entry, domain, state) if schema == STATE_SCHEMA else _upgraded_dossier(entry, schema, domain,
+                                                                                            state)
 
 
 def _import_state(raw: Any) -> State:
@@ -187,6 +354,8 @@ def _import_state(raw: Any) -> State:
         body = _string(entry, "body", "idempotent request")
         response = _object(entry.get("response"), "idempotent response")
         state.idempotency[identity] = IdempotentRecord(body=body, response=response)  # type: ignore[index]
+    if schema == STATE_SCHEMA:
+        state.feed, state.feed_seq = _v3_feed(raw.get("changes"), raw.get("feed_seq"), state.dossiers)
     return state
 
 
@@ -203,6 +372,11 @@ def carry_over_tokens(previous: State, imported: State) -> None:
             imported.tokens[token] = user_id
         elif user is not None and (same := imported.user_by_email(user.email)) is not None:
             imported.tokens[token] = same.id
+
+
+def carry_over_feed_counter(previous: State, imported: State) -> None:
+    """The feed counter never decreases across an import (D-67)."""
+    imported.feed_seq = max(previous.feed_seq, imported.feed_seq)
 
 
 def import_document(document: dict[str, Any]) -> State:

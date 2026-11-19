@@ -37,7 +37,7 @@ def test_round_trip_keeps_tokens_dossiers_and_replays(researcher):
         assert exported.status_code == 200
         document = exported.json()
         assert document["track"] == "dossier" and document["format_version"] == 1
-        assert document["state"]["schema"] == 2
+        assert document["state"]["schema"] == 3
 
         destination.post("/_test/reset", json={"now": "2027-01-01T00:00:00+00:00", "users": []})
         destination.post("/_test/clock", json={"now": "2027-02-01T00:00:00+00:00"})
@@ -86,21 +86,39 @@ def test_building_dossier_exports_as_last_completed_build(researcher):
         assert all(f["status"] == "unknown" for f in never["fields"].values())
 
 
+def first_candidate(document):
+    return document["state"]["dossiers"][0]["builds"][0]["versions"][0]["candidates"][0]
+
+
 @pytest.mark.parametrize(
     "mutate",
     [
         lambda d: d.pop("track"),
         lambda d: d.update(track="other"),
         lambda d: d.update(format_version=2),
-        lambda d: d["state"].update(schema=3),
-        lambda d: d["state"]["dossiers"][0]["fields"]["legal_name"]["candidates"][0].update(kind="blog"),
-        lambda d: d["state"]["dossiers"][0]["fields"]["legal_name"]["candidates"][0].update(value=7),
-        lambda d: d["state"]["dossiers"][0]["fields"]["legal_name"]["candidates"][0].update(published_at="soon"),
+        lambda d: d["state"].update(schema=4),
+        lambda d: first_candidate(d).update(kind="blog"),
+        lambda d: first_candidate(d).update(value=7),
+        lambda d: first_candidate(d).update(published_at="soon"),
+        lambda d: first_candidate(d).update(true_from="2026-02-30"),
+        lambda d: first_candidate(d).update(title="cfo"),
+        lambda d: first_candidate(d).update(url="https://elsewhere.test/"),
+        lambda d: d["state"]["dossiers"][0]["builds"][0].update(number=2),
+        lambda d: d["state"]["dossiers"][0]["builds"][0].update(outcome=None),
+        lambda d: d["state"]["dossiers"][0]["builds"][0].update(time="yesterday"),
+        lambda d: d["state"]["dossiers"][0]["history"]["legal_name"][0].update(build=5),
+        lambda d: d["state"]["dossiers"][0]["history"]["legal_name"].clear(),
+        lambda d: d["state"]["dossiers"][0]["history"].pop("executives"),
+        lambda d: d["state"]["dossiers"][0].update(researched_at=None),
+        lambda d: d["state"].update(feed_seq=-1),
+        lambda d: d["state"].update(changes=[{"seq": 1, "domain": "other.test", "field": "ceo", "type": "change",
+                                              "from": None, "to": "A B", "true_from": None,
+                                              "learned_at": "2026-03-01T09:00:00+00:00"}]),
         lambda d: d.pop("state"),
         lambda d: d.update(state=[]),
         lambda d: d["state"].update(users="x"),
         lambda d: d["state"]["dossiers"][0].update(state="building"),
-        lambda d: d["state"]["dossiers"][0]["fields"].pop("ceo"),
+        lambda d: d["state"]["dossiers"][0].pop("fields"),
         lambda d: d["state"]["dossiers"][0].update(spent_units=-1),
         lambda d: d["state"]["tokens"].update(t="nobody"),
         lambda d: d["state"]["users"][0].update(password_hash="plain"),

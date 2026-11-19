@@ -12,7 +12,7 @@ from app.clock import Clock, parse_timestamp
 from app.http import empty_response, json_response, malformed, read_json_object, validation
 from app.passwords import hash_passwords
 from app.state import Service, State, User, email_key
-from app.transfer import carry_over_tokens, export_document, import_document
+from app.transfer import carry_over_feed_counter, carry_over_tokens, export_document, import_document
 
 
 async def health(request: Request) -> Response:
@@ -80,6 +80,7 @@ async def import_state(request: Request) -> Response:
     service: Service = request.app.state.service
     clock: Clock = request.app.state.clock
     carry_over_tokens(service.state, state)  # browsers signed in before the upgrade stay signed in
+    carry_over_feed_counter(service.state, state)
     service.replace(state, clock.fixed)
     return empty_response()
 
