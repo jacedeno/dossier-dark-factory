@@ -31,7 +31,7 @@ MAX_SESSIONS = 2
 PAGES_PER_SESSION = 4
 IDLE_RELEASE = 30.0
 REAP_EVERY = 5.0
-SLOT_WAIT = 1.0
+SLOT_WAIT = 3.0  # a cold start (driver, two opens) can hold every slot for about a second
 OPEN_TIMEOUT = 10.0
 CONNECT_TIMEOUT_MS = 10_000
 ERROR_PAUSE = 60.0
@@ -89,6 +89,7 @@ class KernelPages:
         try:
             await asyncio.wait_for(self._slots.acquire(), SLOT_WAIT)
         except asyncio.TimeoutError:
+            log.info("kernel: every slot busy, reading %s another way", url)
             raise KernelUnavailable("every kernel slot is busy") from None
         try:
             for _ in range(2):  # a session that vanished is replaced once

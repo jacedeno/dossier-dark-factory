@@ -1,4 +1,4 @@
-"""The dossier endpoints (stage-1.md §8), with idempotency on the two write paths (stage-1.md §7)."""
+"""The dossier endpoints (stage-1.md §8, stage-2.md), with idempotency on the two write paths (stage-1.md §7)."""
 
 from __future__ import annotations
 
@@ -14,6 +14,8 @@ from app.http import json_response, malformed, not_found, read_json_object, vali
 from app.idempotency import Idempotency, canonical_body, required_key
 from app.inputs import authenticated_user, int_query
 from app.state import Dossier, Service, State, new_id
+from app.web import page as web_page
+from app.web import wants_html
 
 DEFAULT_LIMIT = 50
 MAX_LIMIT = 200
@@ -97,6 +99,8 @@ async def refresh_dossier(request: Request) -> Response:
 
 
 async def get_dossier(request: Request) -> Response:
+    if wants_html(request):  # the browser's dossier screen shares this route
+        return web_page()
     state, _, _ = _context(request)
     authenticated_user(request, state)
     dossier = state.dossiers.get(_domain(request.path_params["domain"]))

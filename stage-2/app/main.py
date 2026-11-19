@@ -1,4 +1,4 @@
-"""The ASGI application: routes, and the handlers that keep every error inside the §5 envelope."""
+"""The ASGI application: API and screen routes, and the handlers that keep every error inside the §5 envelope."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
-from app import api_auth, api_control, api_dossiers
+from app import api_auth, api_control, api_dossiers, web
 from app.builds import Researcher
 from app.clock import Clock
 from app.http import ApiError
@@ -52,6 +52,12 @@ def build_app(researcher: Researcher | None = None) -> Starlette:
         Route("/dossiers", api_dossiers.list_dossiers, methods=["GET"]),
         Route("/dossiers/{domain}", api_dossiers.get_dossier, methods=["GET"]),
         Route("/dossiers/{domain}/refresh", api_dossiers.refresh_dossier, methods=["POST"]),
+        Route("/", web.screen, methods=["GET"]),
+        Route("/signup", web.screen, methods=["GET"]),
+        Route("/login", web.screen, methods=["GET"]),
+        Route("/contested", web.screen, methods=["GET"]),
+        Route("/dossiers/{domain}/evidence", web.screen, methods=["GET"]),
+        Route("/assets/{name}", web.asset, methods=["GET"]),
     ]
     app = Starlette(
         routes=routes,
