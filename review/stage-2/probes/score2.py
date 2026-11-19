@@ -148,7 +148,8 @@ def build_checks(calls, domain, budget=80, path=None):
     6 domain+field searches (queries naming the domain) are made in every build."""
     issues = []
     searches = [c for c in calls if c["method"] == "search"]
-    if path == "kernel":
+    # only builds that ran on the Kernel path (a build after a failed Kernel open takes the render path)
+    if path == "kernel" and any(c["provider"] == "kernel" for c in calls):
         dom_q = sum(1 for c in searches if c.get("status") == 200 and domain in (c.get("query") or ""))
         if dom_q < 7:
             issues.append(f"{dom_q} successful searches naming the domain on the Kernel path "

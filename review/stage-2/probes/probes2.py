@@ -15,9 +15,10 @@ import time
 import uuid
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
-sys.path.insert(0, os.path.join(HERE, "..", "oracle"))
+# stage-2 modules first: review/stage-1/probes also has a workload.py
 sys.path.insert(0, os.path.join(HERE, "..", "..", "stage-1", "probes"))
+sys.path.insert(0, os.path.join(HERE, "..", "oracle"))
+sys.path.insert(0, HERE)
 import httpx  # noqa: E402
 from client import FIVEXX, MOCK, Mock, Svc, dump, fixture  # noqa: E402
 from evidence2 import expected, load_corpus  # noqa: E402
@@ -59,6 +60,13 @@ def q_corpus(r: Res, out):
     """Header edges, rule ties, browser-only text, research-cited pages, > 10 pages (epoch 0),
     then transitions in epochs 1 and 2 by refresh."""
     mock_corpus(PROBE_CORPUS)
+    try:
+        _q_corpus(r, out)
+    finally:
+        mock_corpus(SAMPLE)
+
+
+def _q_corpus(r: Res, out):
     svc, mock = Svc(), Mock()
     corpus = load_corpus(PROBE_CORPUS)
     doms = sorted(corpus)
@@ -80,7 +88,6 @@ def q_corpus(r: Res, out):
             bad = {f: v["why"] for f, v in sc.items() if not v["correct"]}
             r.check(f"Q-07 epoch {ep} {d} fields equal oracle", not bad, bad)
     dump(os.path.join(out, "corpus-epochs.json"), per)
-    mock_corpus(SAMPLE)
 
 
 def _report_fields(r, label, res):
@@ -404,10 +411,16 @@ def q50(r: Res, out):
     r.check("Q-50 next build replaces imported candidates (oracle-correct)", not bad, bad)
     # v2 round trip
     e2 = s2.req("GET", "/_test/export").json()
-    r.check("Q-53 export format_version 2", e2.get("format_version") == 2, e2.get("format_version"))
+    # stage-1.md section 10 fixes format_version 1 (it overrides brief D-47's "version 2"); the state
+    # carries this service's own schema with every field's candidates
+    r.check("Q-53 export format_version 1 (stage-1.md section 10)", e2.get("format_version") == 1, e2.get("format_version"))
+    r.check("Q-53 exported state records candidates",
+            all("candidates" in f for dd in e2["state"].get("dossiers", []) for f in (dd.get("fields") or {}).values())
+            and any(f.get("candidates") for dd in e2["state"].get("dossiers", []) for f in (dd.get("fields") or {}).values()),
+            str(e2["state"].keys()))
     rr = s2.req("POST", "/_test/import", json_body=e2)
     again = s2.req("GET", f"/dossiers/{d}", token=t1).json()
-    r.check("Q-53 v2 round trip keeps candidates", rr.status_code == 204 and strip_times(again["fields"]) == strip_times(nd["fields"]))
+    r.check("Q-53 round trip keeps candidates", rr.status_code == 204 and strip_times(again["fields"]) == strip_times(nd["fields"]))
     bad_doc = json.loads(json.dumps(e2))
     bad_doc["format_version"] = 3
     rr = s2.req("POST", "/_test/import", json_body=bad_doc)

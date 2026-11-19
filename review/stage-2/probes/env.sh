@@ -19,6 +19,7 @@ SVC_IMG=$P-svc
 WEB=/home/geekendzone/repos/sf-buildathon-2026/challenges/dossier/web
 ADMIN=${MOCK_ADMIN_TOKEN:-reviewer-admin}
 EXTRA_ARGS=${EXTRA_ARGS:-}
+MOCK_ARGS=${MOCK_ARGS:-}  # e.g. "-e HOME=/tmp" lets the mock start Chromium for Kernel sessions (dev mock); unset = as the harness starts it
 SVC_PORT=28000
 MOCK_PORT=28080
 
@@ -27,7 +28,7 @@ start_mock() {
   docker rm -f $MOCK >/dev/null 2>&1 || true
   docker network inspect $NET >/dev/null 2>&1 || docker network create $NET >/dev/null
   docker image inspect $MOCK_IMG >/dev/null 2>&1 || docker build -q -t $MOCK_IMG $WEB >/dev/null
-  docker run -d --name $MOCK --network $NET -e MOCK_ADMIN_TOKEN=$ADMIN \
+  docker run -d --name $MOCK --network $NET -e MOCK_ADMIN_TOKEN=$ADMIN $MOCK_ARGS \
     -v "$corpus:/data/corpus:ro" -p 127.0.0.1:$MOCK_PORT:8080 $MOCK_IMG >/dev/null
   i=0
   until curl -fs http://127.0.0.1:$MOCK_PORT/_mock/health >/dev/null 2>&1; do
