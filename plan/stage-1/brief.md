@@ -216,3 +216,11 @@ WO-4 (pure, testable without the mock), WO-2, WO-3, WO-5, WO-6, WO-7.
    validity against the call log.
 5. Cost workload measurement (§4) recorded in the verdict.
 6. No container, network or image with the seat prefix left running after each check.
+
+## 6. Rulings
+
+- **D-26 (R-1, non-whole amounts).** An amount that does not come to a whole number of dollars is not
+  a value at all (A.5 says so literally): it is ignored when collecting the values in F's format, and
+  does not block support. `Acme Robotics raised $12M at $0.5 per share.` supports `funding_total`
+  `12000000`. A sentence whose only amounts are non-whole contains no value and supports nothing.
+  Reason: A.5 classifies such an amount as "not a value", and A.2 rule 5 quantifies over values only.
