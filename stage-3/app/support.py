@@ -18,6 +18,9 @@ from decimal import Decimal
 from typing import Union
 
 FIELDS = ("legal_name", "hq_city", "ceo", "founded_year", "headcount_range", "funding_total")
+EXECUTIVES = "executives"
+ALL_FIELDS = (*FIELDS, EXECUTIVES)  # every field a dossier lists, in the order responses list them
+TITLES = ("cfo", "coo", "cto")  # the executives' titles, in the order the field lists its members
 
 Value = Union[str, int]
 

@@ -25,7 +25,7 @@ from app.http import ApiError, validation
 from app.pages import KINDS, parse_published
 from app.passwords import is_valid_hash
 from app.state import Dossier, IdempotentRecord, State, User, email_key
-from app.support import FIELDS
+from app.support import ALL_FIELDS, FIELDS
 
 TRACK = "dossier"
 FORMAT_VERSION = 1  # stage-1.md §10: the document's version never changes
@@ -146,7 +146,7 @@ def _import_dossier(entry: Any, schema: int) -> Dossier:
     state = entry.get("state")
     _require(state in COMPLETED_STATES, "dossier state must be ready or failed")
     fields = _object(entry.get("fields"), "dossier fields")
-    _require(set(fields) == set(FIELDS), "dossier must have the six fields")
+    _require(set(fields) in (set(FIELDS), set(ALL_FIELDS)), "dossier must have the six or seven fields")
     researched_at = entry.get("researched_at")
     _require(researched_at is None or (isinstance(researched_at, str) and parse_timestamp(researched_at) is not None),
              "researched_at must be a timestamp or null")

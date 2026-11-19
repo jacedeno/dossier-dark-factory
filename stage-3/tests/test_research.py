@@ -148,7 +148,8 @@ def test_searches_until_one_finds_nothing_new_then_reads_in_browser_text():
     assert founded["value"] == 2014 and founded["status"] == "known"
     assert founded["candidates"] == [{
         "value": 2014, "url": OWN, "excerpt": "Acme Robotics was founded in 2014.", "provider": "nimble",
-        "kind": "own", "published_at": "2026-01-10T00:00:00+00:00", "retrieved_at": AT, "selected": True}]
+        "kind": "own", "published_at": "2026-01-10T00:00:00+00:00", "retrieved_at": AT, "true_from": "2026-01-10",
+        "learned_at": None, "selected": True}]
     assert spent == len(FIRST_TWO) + 25 + 3
 
 

@@ -75,8 +75,8 @@ def test_create_then_read(client, researcher):
     assert read["state"] == "ready" and read["spent_units"] == 3
     assert read["researched_at"] == "2026-03-01T09:00:00+00:00"
     assert read["fields"]["legal_name"]["value"] == "acme-robotics.test Inc."
-    assert set(read["fields"]) == {"legal_name", "hq_city", "ceo", "founded_year", "headcount_range",
-                                   "funding_total"}
+    assert list(read["fields"]) == ["legal_name", "hq_city", "ceo", "founded_year", "headcount_range",
+                                    "funding_total", "executives"]
     again = client.post("/dossiers", json={"domain": "acme-robotics.test"}, headers=headers(client, "k2"))
     assert again.status_code == 200 and again.json() == {**body, "state": "ready"}
     assert researcher.calls == ["acme-robotics.test"]

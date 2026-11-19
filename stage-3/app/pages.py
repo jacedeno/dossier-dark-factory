@@ -1,5 +1,6 @@
-"""What a page's header says about it: its kind and its publication time (stage-2.md "Page kind and
-publication time", decisions D-34 to D-36).
+"""What a page's header says about it: its kind, its publication time and the date from which it says its
+values hold (stage-2.md "Page kind and publication time", stage-3.md "Two times per value"; decisions D-34
+to D-36, D-61).
 
 A pure module: no I/O, no state.
 """
@@ -8,7 +9,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from urllib.parse import urlsplit
 
@@ -22,6 +23,7 @@ _DATE_TIME = re.compile(
     r"(?P<hour>[0-9]{2}):(?P<minute>[0-9]{2}):(?P<second>[0-9]{2})(?P<fraction>\.[0-9]+)?"
     r"(?P<offset>[Zz]|(?P<sign>[+-])(?P<off_hour>[0-9]{2}):(?P<off_minute>[0-9]{2}))"
 )
+_DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 
 
@@ -68,6 +70,22 @@ def parse_published(raw: str) -> Published | None:
     return Published(instant=instant, text=text)
 
 
+def parse_date(raw: str) -> date | None:
+    """A calendar date written exactly ``YYYY-MM-DD`` in ASCII digits, or ``None`` (D-61, D-69)."""
+    if _DATE.fullmatch(raw) is None:
+        return None
+    try:
+        return date(int(raw[0:4]), int(raw[5:7]), int(raw[8:10]))
+    except ValueError:  # no such calendar date (or year 0)
+        return None
+
+
+def utc_date(published: Published) -> str:
+    """The calendar date, in UTC, of a publication instant, written ``YYYY-MM-DD``."""
+    moment = _EPOCH + timedelta(seconds=int(published.instant.to_integral_value(rounding="ROUND_FLOOR")))
+    return moment.date().isoformat()
+
+
 def header_value(header_lines: list[str], name: str) -> str | None:
     """The value of the first header line called ``name``, without surrounding whitespace (D-34)."""
     for line in header_lines:
@@ -90,12 +108,23 @@ def fallback_kind(url: str, domain: str) -> str:
 class PageMeta:
     kind: str
     published: Published | None
+    true_from: str | None  # YYYY-MM-DD
+
+
+def page_true_from(header: list[str], published: Published | None) -> str | None:
+    """A valid ``Effective`` date; else the UTC date of the valid ``Published`` time; else ``None`` (D-61)."""
+    effective = header_value(header, "Effective")
+    if effective is not None and parse_date(effective) is not None:
+        return effective
+    return utc_date(published) if published is not None else None
 
 
 def page_meta(text: str, url: str, domain: str) -> PageMeta:
-    """The kind and publication time a page's text gives it, for the company with this normalised domain."""
+    """The kind, publication time and ``true_from`` a page's text gives it, for the company with this
+    normalised domain."""
     header, _ = split_page(text)
     kind = header_value(header, "Kind")
-    published = header_value(header, "Published")
-    return PageMeta(kind=kind if kind in KINDS else fallback_kind(url, domain),
-                    published=parse_published(published) if published is not None else None)
+    raw_published = header_value(header, "Published")
+    published = parse_published(raw_published) if raw_published is not None else None
+    return PageMeta(kind=kind if kind in KINDS else fallback_kind(url, domain), published=published,
+                    true_from=page_true_from(header, published))
