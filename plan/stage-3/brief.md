@@ -279,3 +279,9 @@ and WO-3 are pure and testable without the mock, so they can start right after W
   it completes (or is closed as `failed` at start after an abrupt stop, D-71). Reason: `as_of` answers as
   the service had it; a running build's spend is not final, and counting it would make two reads at the
   same `as_of` differ.
+- **D-78 (reviewer, §4 workload clock).** The service clock stands still between calls once set
+  (stage-1 §3.4), so the §4 workload sets the clock with `POST /_test/clock` to
+  `2026-03-01T09:00:00+00:00` before round 1 and to `2026-03-02T09:00:00+00:00` between round 1 and
+  round 2; the `as_of` check between the rounds uses a time in that interval. The implementer's own
+  workload runs do the same so figures compare. Units are not affected. Reason: without it both rounds
+  share one build time and `as_of` cannot fall between them.
