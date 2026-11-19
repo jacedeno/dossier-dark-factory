@@ -1,0 +1,335 @@
+{
+ "domain": "chronos-kilns.test",
+ "names": [
+  "Chronos Kilns"
+ ],
+ "pages": [
+  {
+   "url": "https://chronos-kilns.test/leadership",
+   "kind": "own",
+   "epochs": [
+    0
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2020-01-01",
+   "title": "Chronos Kilns leadership",
+   "text": "Chronos Kilns chief executive Ada Pell lights the first kiln each morning.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "chronos-kilns.test"
+   }
+  },
+  {
+   "url": "https://chronos-kilns.test/leadership",
+   "kind": "own",
+   "epochs": [
+    1
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2024-01-01",
+   "title": "Chronos Kilns leadership",
+   "text": "Chronos Kilns chief executive Bo Wren lights the first kiln each morning.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "chronos-kilns.test"
+   }
+  },
+  {
+   "url": "https://chronos-kilns.test/leadership",
+   "kind": "own",
+   "epochs": [
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2022-06-01",
+   "title": "Chronos Kilns leadership",
+   "text": "Chronos Kilns chief executive Cy Lund lights the first kiln each morning.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "chronos-kilns.test"
+   }
+  },
+  {
+   "url": "https://chronos-kilns.test/leadership",
+   "kind": "own",
+   "epochs": [
+    3
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2021-01-01",
+   "title": "Chronos Kilns leadership",
+   "text": "Chronos Kilns chief executive Cy Lund lights the first kiln each morning.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "chronos-kilns.test"
+   }
+  },
+  {
+   "url": "https://chronos-kilns.test/leadership",
+   "kind": "own",
+   "epochs": [
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Chronos Kilns leadership",
+   "text": "Chronos Kilns chief executive Di Moss lights the first kiln each morning.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "chronos-kilns.test"
+   }
+  },
+  {
+   "url": "https://chronos-kilns.test/leadership",
+   "kind": "own",
+   "epochs": [
+    5
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2025-01-01",
+   "title": "Chronos Kilns leadership",
+   "text": "Chronos Kilns is rewriting this leadership page.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "chronos-kilns.test"
+   }
+  },
+  {
+   "url": "https://chronos-kilns.test/leadership",
+   "kind": "own",
+   "epochs": [
+    6
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2025-01-01",
+   "title": "Chronos Kilns leadership",
+   "text": "Chronos Kilns chief executive Ed Hale lights the first kiln each morning.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "chronos-kilns.test"
+   }
+  },
+  {
+   "url": "https://chronos-kilns.test/offices",
+   "kind": "own",
+   "epochs": [
+    0
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2020-01-01",
+   "title": "Chronos Kilns offices",
+   "text": "Chronos Kilns is headquartered in Lublin near the river.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "chronos-kilns.test"
+   }
+  },
+  {
+   "url": "https://chronos-kilns.test/offices",
+   "kind": "own",
+   "epochs": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2020-01-01",
+   "title": "Chronos Kilns offices",
+   "text": "Chronos Kilns is headquartered in Opole near the river.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "chronos-kilns.test"
+   }
+  },
+  {
+   "url": "https://chronos-kilns.test/story",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": "2019-12-31T20:00:00-08:00",
+   "true_from": null,
+   "title": "Chronos Kilns story",
+   "text": "Chronos Kilns was founded in 1999 by two potters.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "chronos-kilns.test"
+   }
+  },
+  {
+   "url": "https://chronos-kilns.test/staff",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": "2021-03-01T02:00:00+05:30",
+   "true_from": "2021-02-29",
+   "title": "Chronos Kilns staff",
+   "text": "Chronos Kilns employs 40 people across two workshops.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "chronos-kilns.test"
+   }
+  },
+  {
+   "url": "https://chronos-kilns.test/staff-update",
+   "kind": "own",
+   "epochs": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2021-06-01",
+   "title": "Chronos Kilns staff update",
+   "text": "Chronos Kilns employs 45 people after the spring hiring.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "chronos-kilns.test"
+   }
+  },
+  {
+   "url": "https://chronos-kilns.test/legal",
+   "kind": "own",
+   "epochs": [
+    0
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2023-01-01",
+   "title": "Chronos Kilns legal",
+   "text": "The registered name of Chronos Kilns is Chronos Kilns Ltd.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "chronos-kilns.test"
+   }
+  },
+  {
+   "url": "https://chronos-kilns.test/legal",
+   "kind": "own",
+   "epochs": [
+    1
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2021-01-01",
+   "title": "Chronos Kilns legal",
+   "text": "The registered name of Chronos Kilns is Chronos Kilns Ltd.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "chronos-kilns.test"
+   }
+  },
+  {
+   "url": "https://chronos-kilns.test/legal",
+   "kind": "own",
+   "epochs": [
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2022-01-01",
+   "title": "Chronos Kilns legal",
+   "text": "The registered name of Chronos Kilns is Chronos Kilns Limited.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "chronos-kilns.test"
+   }
+  },
+  {
+   "url": "https://chronos-kilns.test/investors",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Chronos Kilns investors",
+   "text": "Effective: 2019-05-05\nChronos Kilns has raised $3 million from local investors.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "chronos-kilns.test"
+   }
+  }
+ ],
+ "research": {
+  "nimble": {
+   "0": [],
+   "1": [],
+   "2": [],
+   "3": [],
+   "4": [],
+   "5": [],
+   "6": []
+  }
+ }
+}

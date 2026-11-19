@@ -1,0 +1,222 @@
+{
+ "domain": "boardroom-ink.test",
+ "names": [
+  "Boardroom Ink"
+ ],
+ "pages": [
+  {
+   "url": "https://boardroom-ink.test/team-cfo",
+   "kind": "own",
+   "epochs": [
+    0
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2023-01-01",
+   "title": "Team Cfo",
+   "text": "Boardroom Ink CFO Ana Vey keeps the ledgers.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "boardroom-ink.test"
+   }
+  },
+  {
+   "url": "https://boardroom-ink.test/team-cfo",
+   "kind": "own",
+   "epochs": [
+    1,
+    2
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2022-06-01",
+   "title": "Team Cfo",
+   "text": "Boardroom Ink CFO Ana Lorne keeps the ledgers.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "boardroom-ink.test"
+   }
+  },
+  {
+   "url": "https://boardroom-ink.test/team-cfo",
+   "kind": "own",
+   "epochs": [
+    3,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Team Cfo",
+   "text": "Boardroom Ink CFO Ann Vale keeps the ledgers.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "boardroom-ink.test"
+   }
+  },
+  {
+   "url": "https://boardroom-ink.test/team-cto",
+   "kind": "own",
+   "epochs": [
+    0,
+    1
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2022-01-01",
+   "title": "Team Cto",
+   "text": "Boardroom Ink chief technology officer Ben Ruel runs the press.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "boardroom-ink.test"
+   }
+  },
+  {
+   "url": "https://boardroom-ink.test/team-cto",
+   "kind": "own",
+   "epochs": [
+    2,
+    3
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2021-01-01",
+   "title": "Team Cto",
+   "text": "Boardroom Ink chief technology officer Bea Frost runs the press.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "boardroom-ink.test"
+   }
+  },
+  {
+   "url": "https://boardroom-ink.test/team-cto",
+   "kind": "own",
+   "epochs": [
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2020-06-01",
+   "title": "Team Cto",
+   "text": "Boardroom Ink chief technology officer Bert Holm runs the press.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "boardroom-ink.test"
+   }
+  },
+  {
+   "url": "https://boardroom-ink.test/team-coo",
+   "kind": "own",
+   "epochs": [
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2020-01-01",
+   "title": "Team Coo",
+   "text": "Boardroom Ink COO Cal Ost plans the print runs.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "boardroom-ink.test"
+   }
+  },
+  {
+   "url": "https://execlist-b.test/boardroom-ink",
+   "kind": "aggregator",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": "2026-01-01T00:00:00+00:00",
+   "true_from": null,
+   "title": "Boardroom Ink listing",
+   "text": "Boardroom Ink CTO: Bo Kade.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "execlist-b.test"
+   }
+  },
+  {
+   "url": "https://boardroom-ink.test/press",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2018-01-01",
+   "title": "Press",
+   "text": "Boardroom Ink chief executive Gil Arno opened the new press hall.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "boardroom-ink.test"
+   }
+  },
+  {
+   "url": "https://boardroom-ink.test/legal",
+   "kind": "own",
+   "epochs": [
+    3,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2019-01-01",
+   "title": "Legal",
+   "text": "The registered name of Boardroom Ink is Boardroom Ink Ltd.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "boardroom-ink.test"
+   }
+  }
+ ],
+ "research": {
+  "nimble": {
+   "0": [],
+   "1": [],
+   "2": [],
+   "3": [],
+   "4": [],
+   "5": [],
+   "6": []
+  }
+ }
+}

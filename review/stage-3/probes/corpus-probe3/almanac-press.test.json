@@ -1,0 +1,259 @@
+{
+ "domain": "almanac-press.test",
+ "names": [
+  "Almanac Press"
+ ],
+ "pages": [
+  {
+   "url": "https://almanac-press.test/staff-valid",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2025-02-28",
+   "title": "Almanac Press staff valid",
+   "text": "Almanac Press employs 12 people in this report.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "almanac-press.test"
+   }
+  },
+  {
+   "url": "https://almanac-press.test/staff-leap",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2024-02-29",
+   "title": "Almanac Press staff leap",
+   "text": "Almanac Press employs 60 people in this report.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "almanac-press.test"
+   }
+  },
+  {
+   "url": "https://almanac-press.test/staff-not-leap",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": "2023-03-01T00:00:00+00:00",
+   "true_from": "2023-02-29",
+   "title": "Almanac Press staff not-leap",
+   "text": "Almanac Press employs 300 people in this report.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "almanac-press.test"
+   }
+  },
+  {
+   "url": "https://almanac-press.test/staff-short-month",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2026-2-5",
+   "title": "Almanac Press staff short-month",
+   "text": "Almanac Press employs 700 people in this report.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "almanac-press.test"
+   }
+  },
+  {
+   "url": "https://almanac-press.test/staff-timestamp",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": "2026-02-15T23:30:00-01:00",
+   "true_from": "2026-02-15T00:00:00Z",
+   "title": "Almanac Press staff timestamp",
+   "text": "Almanac Press employs 2000 people in this report.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "almanac-press.test"
+   }
+  },
+  {
+   "url": "https://almanac-press.test/staff-padded",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "  2025-07-04  ",
+   "title": "Almanac Press staff padded",
+   "text": "Almanac Press employs 6000 people in this report.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "almanac-press.test"
+   }
+  },
+  {
+   "url": "https://almanac-press.test/staff-fullwidth",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": "2025-01-01T03:00:00+05:00",
+   "true_from": "２０２５-01-01",
+   "title": "Almanac Press staff fullwidth",
+   "text": "Almanac Press employs 20000 people in this report.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "almanac-press.test"
+   }
+  },
+  {
+   "url": "https://almanac-press.test/staff-twice",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2025-05-05\nEffective: 2026-06-06",
+   "title": "Almanac Press staff twice",
+   "text": "Almanac Press employs 7 people in this report.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "almanac-press.test"
+   }
+  },
+  {
+   "url": "https://almanac-press.test/people",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2025-01-01",
+   "title": "Almanac Press people",
+   "text": "Almanac Press cfo Mira Toll signs the accounts.\nRafe Dunn is the CTO and COO of Almanac Press.\nAlmanac Press CFOs Ola Brandt and Kit Ames attended.\nAlmanac Press former chief technology officer Lea Strand retired.\nAlmanac Press CFO Ivo Marsh and CTO Una Pike met.\nIvo Marsh is the CFO of Brightline Paper.\nAlmanac Press chief financial officer Mira Toll joined the board.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "almanac-press.test"
+   }
+  },
+  {
+   "url": "https://execwatch-a.test/almanac-press",
+   "kind": "aggregator",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6
+   ],
+   "searchable": true,
+   "published_at": "2026-01-01T00:00:00+00:00",
+   "true_from": null,
+   "title": "Almanac Press executives",
+   "text": "Almanac Press CFO: Noor Bale.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "execwatch-a.test"
+   }
+  }
+ ],
+ "research": {
+  "nimble": {
+   "0": [],
+   "1": [],
+   "2": [],
+   "3": [],
+   "4": [],
+   "5": [],
+   "6": []
+  }
+ }
+}
