@@ -31,7 +31,9 @@ from score3 import (browser_index, build_checks3, learned_checks, own_history,  
 from stage3 import FIELDS7, history_after, value_key  # noqa: E402
 
 DEFAULT_CORPUS = "/home/geekendzone/repos/sf-buildathon-2026/challenges/dossier/web/corpus/sample"
-ROUND2_NOW = "2026-03-02T09:00:00+00:00"   # fixture now + 1 day
+ROUND1_NOW = "2026-03-01T09:00:00+00:00"   # D-78
+ROUND2_NOW = "2026-03-02T09:00:00+00:00"   # D-78: fixture now + 1 day
+BETWEEN = "2026-03-01T21:00:00+00:00"      # D-78: as_of between the rounds
 
 
 def _round(svc, mock, token, domains, refresh, path, seen):
@@ -72,6 +74,8 @@ def run(out, corpus_dir=DEFAULT_CORPUS, path=None, quiet=False):
     svc, mock = Svc(), Mock()
     mock.reset(0)
     svc.reset()
+    rc = svc.req("POST", "/_test/clock", json_body={"now": ROUND1_NOW})
+    assert rc.status_code == 204, (rc.status_code, rc.text)
     token = svc.login()
     seen = 0
     r1, seen = _round(svc, mock, token, domains, False, path, seen)
@@ -135,13 +139,13 @@ def run(out, corpus_dir=DEFAULT_CORPUS, path=None, quiet=False):
         diff = {f: v for f, v in diff.items() if v[0] != v[1]}
         res.setdefault("history_vs_oracle", {})[dom] = diff
         # as_of between the rounds returns round 1
-        a = svc.req("GET", f"/dossiers/{dom}?as_of={quote(t1[dom] or '', safe='')}", token=token)
+        a = svc.req("GET", f"/dossiers/{dom}?as_of={quote(BETWEEN, safe='')}", token=token)
         aj = a.json() if a.status_code == 200 else {}
         r1d = r1[i]["dossier"]
         ok = (a.status_code == 200 and aj.get("fields") == r1d.get("fields")
               and aj.get("researched_at") == r1d.get("researched_at") and aj.get("state") == "ready"
               and aj.get("spent_units") == r1d.get("spent_units"))
-        checks.append((f"{dom} ?as_of=<round-1 time> returns round 1", ok, (a.status_code, a.text[:300]) if not ok else ""))
+        checks.append((f"{dom} ?as_of=<between the rounds> returns round 1 (D-78)", ok, (a.status_code, a.text[:300]) if not ok else ""))
     fk = ("domain", "field", "type", "from", "to", "true_from", "learned_at")
     ok, g, w = _cmp_entries(feed, own_feed, fk)
     checks.append(("feed equals the changes the services' own values imply, in seq order", ok, {"got": g, "want": w} if not ok else ""))
