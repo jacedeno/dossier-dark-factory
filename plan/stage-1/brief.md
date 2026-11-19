@@ -199,7 +199,7 @@ WO-4 (pure, testable without the mock), WO-2, WO-3, WO-5, WO-6, WO-7.
   implementer's code) applied to the evidence of each company as §4 defines it, reconstructed from
   the mock: every page any search naming the company could return plus the research claims. The
   reviewer may read the corpus company files' pages and research entries for this purpose only.
-- Metric: units per correct field = total units / correct fields; report correct fields of 54 and any
+- Metric: units per correct field = total units / correct fields; report correct fields out of 6 × the number of companies in the workload (72 for the 12 sample companies) and any
   build above 80 units (a rejection). The first accepted measurement is the baseline; later
   deliveries that raise units per correct field without a reason recorded here are rejected.
 
@@ -224,3 +224,6 @@ WO-4 (pure, testable without the mock), WO-2, WO-3, WO-5, WO-6, WO-7.
   does not block support. `Acme Robotics raised $12M at $0.5 per share.` supports `funding_total`
   `12000000`. A sentence whose only amounts are non-whole contains no value and supports nothing.
   Reason: A.5 classifies such an amount as "not a value", and A.2 rule 5 quantifies over values only.
+- **D-27 (workload size).** The workload is every company file in `corpus/sample/` (12 companies at this
+  writing), so the denominator is 72 fields, not 54. The 54 in §4 was a counting error in the brief.
+  Unknown fields the oracle also says are unknown count as correct.
