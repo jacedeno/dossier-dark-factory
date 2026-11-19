@@ -1,4 +1,4 @@
-"""The research pipeline: provider calls through WebRouter, cost accounting and gathering (spec §8, §9).
+"""The research pipeline: provider calls through WebRouter, cost accounting and gathering (stage-1.md §8, §9).
 
 One build, in rounds:
 

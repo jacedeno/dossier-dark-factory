@@ -1,4 +1,4 @@
-"""State export and import (spec §10, decision D-22).
+"""State export and import (stage-1.md §10, decision D-22).
 
 The exported ``state`` object is this service's own format: users with their password hashes, bearer
 tokens, dossiers as of their last completed build, and completed idempotent requests. Import checks

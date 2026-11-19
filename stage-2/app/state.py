@@ -1,7 +1,7 @@
 """In-memory service state (decision D-2).
 
 Every request runs on one event loop and mutates state only between awaits, so each request's
-effect is atomic and the service is linearisable (spec §11). Reset and import replace the whole
+effect is atomic and the service is linearisable (stage-1.md §11). Reset and import replace the whole
 :class:`State` object; a build holds the state it started in and writes nothing once that state
 has been replaced (decision D-21).
 """

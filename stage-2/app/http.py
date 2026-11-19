@@ -1,4 +1,4 @@
-"""HTTP conventions shared by every endpoint: JSON responses and the error envelope (spec §3.5, §5)."""
+"""HTTP conventions shared by every endpoint: JSON responses and the error envelope (stage-1.md §3.5, §5)."""
 
 from __future__ import annotations
 

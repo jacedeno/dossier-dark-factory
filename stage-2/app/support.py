@@ -1,4 +1,4 @@
-"""When an excerpt supports a value (spec §4 "Pages" and Appendix A).
+"""When an excerpt supports a value (stage-1.md §4 "Pages" and Appendix A).
 
 A pure module: no I/O, no state. The entry points are
 

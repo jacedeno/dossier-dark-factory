@@ -1,4 +1,4 @@
-"""The dossier endpoints (spec §8), with idempotency on the two write paths (spec §7)."""
+"""The dossier endpoints (stage-1.md §8), with idempotency on the two write paths (stage-1.md §7)."""
 
 from __future__ import annotations
 

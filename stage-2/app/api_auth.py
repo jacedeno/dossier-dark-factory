@@ -1,4 +1,4 @@
-"""POST /auth/signup and POST /auth/login (spec §6)."""
+"""POST /auth/signup and POST /auth/login (stage-1.md §6)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Idempotency keys on the two write paths (spec §7, decisions D-5 and D-6).
+"""Idempotency keys on the two write paths (stage-1.md §7, decisions D-5 and D-6).
 
 A record is identified by (user, method, path, key) and holds the request's known body fields as
 canonical JSON together with the original response. Only successful requests are recorded, so a key

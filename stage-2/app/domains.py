@@ -1,4 +1,4 @@
-"""Domain normalisation and validation (spec §4 Domains)."""
+"""Domain normalisation and validation (stage-1.md §4 Domains)."""
 
 from __future__ import annotations
 

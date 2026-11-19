@@ -1,4 +1,4 @@
-"""Running builds in the background (spec §8 Builds, decision D-21).
+"""Running builds in the background (stage-1.md §8 Builds, decision D-21).
 
 A build belongs to the dossier object it started for. Reset and import replace the state and cancel
 its builds; a build of a replaced state may still be finishing, but it only ever writes to its own

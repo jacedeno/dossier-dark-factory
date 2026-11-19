@@ -1,4 +1,4 @@
-"""Reading request inputs: typed body fields, bearer tokens and integer query parameters (spec §5, §6)."""
+"""Reading request inputs: typed body fields, bearer tokens and integer query parameters (stage-1.md §5, §6)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Password hashing with scrypt (spec §6), run off the event loop."""
+"""Password hashing with scrypt (stage-1.md §6), run off the event loop."""
 
 from __future__ import annotations
 

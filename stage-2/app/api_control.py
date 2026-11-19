@@ -1,4 +1,4 @@
-"""Unauthenticated control endpoints: health, reset and clock (spec §3.2 to §3.4)."""
+"""Unauthenticated control endpoints: health, reset and clock (stage-1.md §3.2 to §3.4)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""The service clock (spec §3.4): only reset and POST /_test/clock move it."""
+"""The service clock (stage-1.md §3.4): only reset and POST /_test/clock move it."""
 
 from __future__ import annotations
 
