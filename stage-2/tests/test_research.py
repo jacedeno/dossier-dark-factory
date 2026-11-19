@@ -212,7 +212,7 @@ def test_kernel_reads_pages_for_one_unit_and_falls_back_to_render():
     outcome, spent, calls = run(router, kernel=FakeKernel(router))
     assert ("load", OWN) in calls and not any(kind == "render" for kind, _ in calls)
     assert outcome.fields["founded_year"]["candidates"][0]["provider"] == "kernel"
-    assert spent == len(FIRST_TWO) + 25 + 1  # the URL with no page cost nothing in a session
+    assert spent == 8 + 25 + 1  # Kernel path: eight searches; the URL with no page cost nothing in a session
 
     router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme.")]}, pages={OWN: page})
     outcome, spent, calls = run(router, kernel=FakeKernel(router, down=True))
