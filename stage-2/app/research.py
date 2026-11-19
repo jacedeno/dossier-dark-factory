@@ -1,25 +1,30 @@
-"""The research pipeline: provider calls through WebRouter, cost accounting and gathering (stage-1.md §8, §9).
+"""The research pipeline: provider calls through WebRouter, cost accounting and gathering
+(stage-1.md §8, §9; stage-2.md "Web access", "Rate limits", "Candidates"; decisions D-40 to D-45).
 
-One build, in rounds:
+One build, in phases:
 
-1. Search (``lite``) for the normalised domain -- the build's one domain search -- and for the
-   company's name, concurrently.
-2. Extract the full text of every result page whose snippet names the company but may have been
-   cut short.
-3. For each field still unknown (and when a first-round search answered), search for the domain with
-   the field's statement phrases, then extract as in 2. When the provider refused calls in round 1,
-   rounds 2 and 3 run concurrently, so retries do not stack up round after round.
-4. When fields are still unknown, start one Nimble research run asking for all six fields and keep
-   the claims whose excerpt supports the claimed value.
+1. The domain search (``lite``, query exactly the normalised domain) and a search for the company's
+   name, with the build's one Nimble research run started beside them.
+2. One search per field: the domain with that field's statement phrases (a query containing the
+   domain ranks the company's pages first; a search returns at most 10).
+3. When the name search found pages the domain searches did not (pages of other sites that name
+   the company), one search per field for the company's name with the field's phrases.
+
+After phases 2 and 3 every new result worth reading -- on the company's host, or naming the company
+in its title or snippet -- and every page a research claim cites is read once in browser text:
+through a Kernel session when Kernel is configured and has a session to give (1 unit a page), else
+through Nimble's rendered extract (3 units a URL). Every page read becomes candidates; a research
+claim whose page could not be read becomes a candidate when its excerpt alone supports it.
 
 Every call reserves its full table cost first and is not started when it would take the build above
-the budget. A refused call (error status) costs nothing and is retried; a call that times out or loses
-its connection costs its units.
+the budget; when the budget cannot cover every page, research-cited and company-host pages are read
+first, then the others in the order the searches returned them. A refused call (error status) costs
+nothing and is retried after 1.1 s, at most 3 times; a call that times out or loses its connection
+costs its units.
 
-A build has a time allowance (decision D-30, work order WO-8): against the mock it ends about 9 s
-after it started, whatever status the calls answer with; against the live providers within 300 s.
-No call is started, and no refusal retried, once too little of the allowance is left for it. A call
-already running is never cut short by the allowance.
+A build has a time allowance: against the mock it ends about 9 s after it started, not counting the
+time it spends waiting to retry a 429 (stage-2.md "Rate limits"); against the live providers within
+300 s. No call is started, and no refusal retried, once too little of the allowance is left for it.
 """
 
 from __future__ import annotations
@@ -28,28 +33,31 @@ import asyncio
 import logging
 import os
 import time
+from dataclasses import dataclass
 from typing import Any, Awaitable, Callable, TypeVar
-from urllib.parse import urlparse
+from urllib.parse import urlparse, urlsplit
 
 from web_router import AsyncWebRouter, ExtractFailedError, ProviderError, WebRouterError
 
+from app.browsers import KernelPages, KernelUnavailable, kernel_configured
 from app.builds import BuildOutcome
-from app.evidence import Support, claim_supports, decide_fields, known_fields, page_supports, snippet_supports
+from app.candidates import Candidate, claim_candidate, decide_fields, page_candidates
+from app.domains import normalise_host
 from app.support import FIELDS, STATEMENT_PHRASES, company_name, names_company
 
 log = logging.getLogger("dossier.research")
 
-PROVIDER = "nimble"
+NIMBLE = "nimble"
+KERNEL = "kernel"
 LIVE_HOST = "sdk.nimbleway.com"
 BUDGET_UNITS = 80
 COST_SEARCH_LITE = 1
-COST_EXTRACT = 1
+COST_RENDER = 3
+COST_KERNEL_PAGE = 1
 COST_RESEARCH = 25
 MAX_RESULTS = 10
-# The mock's lite search returns the first 300 characters of a page's prose; a shorter snippet is the whole prose.
-LITE_SNIPPET_LIMIT = 300
 
-CALL_TIMEOUT = 45.0  # per request; never below the 30 s the spec requires against live providers
+CALL_TIMEOUT = 45.0  # per request; never below the 30 s stage-1.md requires against live providers
 RESEARCH_TIMEOUT = 150.0
 # (allowance, least time left to start a call): live calls may take tens of seconds and must get 30 s;
 # against the mock, calls that answer within a second leave the build done within 10 s.
@@ -83,91 +91,138 @@ def research_query(domain: str) -> str:
             f"founding year, headcount range and total equity funding raised in US dollars.")
 
 
+def field_queries(prefix: str) -> list[str]:
+    return [f"{prefix} {' '.join(STATEMENT_PHRASES[field])}" for field in FIELDS]
+
+
 class WebResearcher:
-    """Researches companies through Nimble, called through WebRouter."""
+    """Researches companies through Nimble (and Kernel sessions when configured), called through WebRouter."""
 
     def __init__(self) -> None:
         self._router: AsyncWebRouter | None = None
+        self._kernel: KernelPages | None = None
 
     def _client(self) -> AsyncWebRouter:
         if self._router is None:
-            self._router = AsyncWebRouter(
-                PROVIDER,
-                provider_config={PROVIDER: {"max_retries": 0, "timeout": CALL_TIMEOUT}},
-                router=None,
-            )
+            config: dict[str, dict[str, Any]] = {NIMBLE: {"max_retries": 0, "timeout": CALL_TIMEOUT}}
+            if kernel_configured():
+                config[KERNEL] = {"base_url": os.environ["KERNEL_BASE_URL"], "timeout": CALL_TIMEOUT}
+            self._router = AsyncWebRouter(NIMBLE, provider_config=config, router=None)
+            if kernel_configured():
+                self._kernel = KernelPages(self._router)
         return self._router
 
-    async def research(self, domain: str, spend: Callable[[int], None]) -> BuildOutcome:
-        return await _Build(self._client(), domain, spend, live=is_live()).run()
+    async def research(self, domain: str, spend: Callable[[int], None], retrieved_at: str) -> BuildOutcome:
+        router = self._client()
+        return await _Build(router, self._kernel, domain, spend, retrieved_at, live=is_live()).run()
+
+
+@dataclass
+class _Result:
+    """A search result worth reading, in the order the build met it."""
+
+    url: str
+    order: int
+    priority: int  # 0: research-cited or on the company's host; 1: elsewhere
 
 
 class _Build:
-    def __init__(self, router: AsyncWebRouter, domain: str, spend: Callable[[int], None], live: bool) -> None:
+    def __init__(self, router: AsyncWebRouter, kernel: KernelPages | None, domain: str,
+                 spend: Callable[[int], None], retrieved_at: str, live: bool) -> None:
         self.router = router
+        self.kernel = kernel
         self.domain = domain
+        self.name = company_name(domain)
         self.spend = spend
+        self.retrieved_at = retrieved_at
         self.live = live
         self.started = time.monotonic()
         self.allowance, self.min_window = (LIVE_ALLOWANCE, LIVE_MIN_WINDOW) if live else (MOCK_ALLOWANCE,
                                                                                           MOCK_MIN_WINDOW)
-        self.refusals = 0
         self.reserved = 0
         self.succeeded = False
-        self.supports: list[Support] = []
-        self.seen_urls: set[str] = set()
+        self.candidates: list[Candidate] = []
+        self.seen: set[str] = set()  # every result URL met
+        self.to_read: list[_Result] = []
+        self.read: set[str] = set()  # every URL read (or tried) in browser text
+        self.read_ok: set[str] = set()  # every URL whose browser text was obtained
+        self.cited: list[tuple[str, Any, str, str]] = []  # research claims: (field, value, url, excerpt)
+        self.names: set[str] = set()
+        # 429 waits do not count toward the allowance: (waits in progress, when they began, total waited)
+        self._waiting = 0
+        self._wait_began = 0.0
+        self._waited = 0.0
 
-    # --- rounds ---------------------------------------------------------------------------------------
+    # --- phases ---------------------------------------------------------------------------------------
 
     async def run(self) -> BuildOutcome:
-        first = await asyncio.gather(self.search(self.domain), self.search(company_name(self.domain)))
-        to_extract = self.take_results(first)
-        searching = any(response is not None for response in first)  # a search that never answered stays down
-        if self.refusals and searching:
-            # Retries already cost time: run the extracts and the field searches together.
-            await asyncio.gather(self.extract_all(to_extract), self.field_round(self.missing()))
-        else:
-            await self.extract_all(to_extract)
-            if searching:
-                await self.field_round(self.missing())
-        if self.missing():
-            await self.research_run()
-        return BuildOutcome(succeeded=self.succeeded, fields=decide_fields(self.supports))
+        research = asyncio.ensure_future(self.research_run())
+        try:
+            first = await asyncio.gather(self.search(self.domain), self.search(self.name))
+            domain_urls = self.take_results(first[:1])
+            name_urls = self.take_results(first[1:])
+            domain_urls |= self.take_results(await asyncio.gather(*map(self.search, field_queries(self.domain))))
+            await research
+            await self.read_pending()
+            if name_urls - domain_urls:
+                # The name finds pages the domain does not: other sites naming the company.
+                self.take_results(await asyncio.gather(*map(self.search, field_queries(self.name))))
+                await self.read_pending()
+        finally:
+            if not research.done():
+                research.cancel()
+        self.add_claims()
+        return BuildOutcome(succeeded=self.succeeded, fields=decide_fields(self.candidates))
 
-    async def field_round(self, missing: list[str]) -> None:
-        """One search per missing field, for the domain with that field's statement phrases."""
-        if not missing:
-            return
-        queries = [f"{self.domain} {' '.join(STATEMENT_PHRASES[field])}" for field in missing]
-        responses = await asyncio.gather(*(self.search(query) for query in queries))
-        await self.extract_all(self.take_results(responses))
-
-    def missing(self) -> list[str]:
-        known = known_fields(self.supports)
-        return [field for field in FIELDS if field not in known]
-
-    def take_results(self, responses: list[Any]) -> list[str]:
-        """Take supporting excerpts from new result pages; return those to extract, whose snippet may be cut."""
-        to_extract = []
+    def take_results(self, responses: list[Any]) -> set[str]:
+        """Queue the new results worth reading; return the URLs of every result worth reading."""
+        worth = set()
         for response in responses:
             for result in getattr(response, "results", None) or []:
                 url = result.url
-                if not url or url in self.seen_urls:
+                if not url or not self.worth_reading(url, f"{result.title or ''}\n{result.content or ''}"):
                     continue
-                self.seen_urls.add(url)
-                snippet = result.content or ""
-                complete = not self.live and len(snippet) < LITE_SNIPPET_LIMIT
-                if not self.live:  # a live snippet is not a prefix of the prose: never cited (D-31)
-                    self.supports.extend(snippet_supports(url, snippet, complete, self.domain, PROVIDER))
-                if not complete and names_company(f"{result.title}\n{snippet}", self.domain):
-                    to_extract.append(url)
-        return to_extract
+                worth.add(url)
+                if url not in self.seen:
+                    self.seen.add(url)
+                    self.to_read.append(_Result(url, len(self.to_read), 0 if self.on_company_host(url) else 1))
+        return worth
 
-    async def extract_all(self, urls: list[str]) -> None:
-        pages = await asyncio.gather(*(self.extract(url) for url in urls))
-        for url, text in zip(urls, pages):
-            if text:
-                self.supports.extend(page_supports(url, text, self.domain, PROVIDER))
+    def on_company_host(self, url: str) -> bool:
+        try:
+            return normalise_host(urlsplit(url).hostname or "") == self.domain
+        except ValueError:
+            return False
+
+    def worth_reading(self, url: str, title_and_snippet: str) -> bool:
+        """On the company's host, or naming the company (by domain, name or a legal name learnt) where it shows."""
+        if self.on_company_host(url) or names_company(title_and_snippet, self.domain):
+            return True
+        return any(name in title_and_snippet for name in self.names)
+
+    async def read_pending(self) -> None:
+        """Read every queued page not read yet, research-cited and company pages first, as the budget allows."""
+        pending = sorted((r for r in self.to_read if r.url not in self.read), key=lambda r: (r.priority, r.order))
+        for result in pending:
+            self.read.add(result.url)
+        texts = await asyncio.gather(*(self.read_page(r.url) for r in pending))
+        for result, served in zip(pending, texts):
+            if served is None:
+                continue
+            provider, text = served
+            self.read_ok.add(result.url)
+            found = page_candidates(result.url, text, self.domain, provider, self.retrieved_at)
+            self.candidates.extend(found)
+            self.names.update(c.value for c in found if c.field == "legal_name" and isinstance(c.value, str))
+
+    def add_claims(self) -> None:
+        """Research claims whose cited page was not read in browser text become candidates when they hold alone."""
+        for field, raw_value, url, excerpt in self.cited:
+            if url in self.read_ok:
+                continue
+            found = claim_candidate(field, raw_value, url, excerpt, self.domain, self.retrieved_at)
+            if found is not None:
+                self.candidates.append(found)
 
     # --- provider calls -----------------------------------------------------------------------------------
 
@@ -175,12 +230,34 @@ class _Build:
         return await self.call(COST_SEARCH_LITE, lambda: self.router.search(
             query, search_depth="lite", max_results=MAX_RESULTS, data_apis=False), retry_lost=True)
 
-    async def extract(self, url: str) -> str | None:
-        response = await self.call(COST_EXTRACT, lambda: self.router.extract([url], data_apis=False),
-                                   retry_lost=True)
+    async def read_page(self, url: str) -> tuple[str, str] | None:
+        """The page's browser text and the provider that served it, or None when it could not be read."""
+        if self.kernel is not None and self.kernel.available():
+            if not self._reserve(COST_KERNEL_PAGE):
+                return None
+            try:
+                text = await self.kernel.load(url, timeout=self.call_timeout())
+            except KernelUnavailable as error:
+                if error.charged:
+                    self.spend(COST_KERNEL_PAGE)
+                else:
+                    self.reserved -= COST_KERNEL_PAGE
+            else:
+                self.succeeded = True
+                if text is None:  # no page at this URL: nothing served, nothing charged
+                    self.reserved -= COST_KERNEL_PAGE
+                    return None
+                self.spend(COST_KERNEL_PAGE)
+                return KERNEL, text
+        return await self.render(url)
+
+    async def render(self, url: str) -> tuple[str, str] | None:
+        response = await self.call(COST_RENDER, lambda: self.router.extract(
+            [url], data_apis=False, provider_options={"render": True}), retry_lost=True)
         if response is None or not response.documents:
             return None
-        return response.documents[0].content or None
+        text = response.documents[0].content
+        return (NIMBLE, text) if text else None
 
     async def research_run(self) -> None:
         timeout = min(RESEARCH_TIMEOUT, LIVE_ALLOWANCE - self.elapsed())
@@ -194,11 +271,23 @@ class _Build:
             if field not in FIELDS or not citation.url:
                 continue
             extra = citation.extra if isinstance(citation.extra, dict) else {}
-            excerpts = [e for e in (extra.get("excerpts") or [citation.snippet]) if isinstance(e, str)]
-            self.supports.extend(claim_supports(field, structured.get(field), citation.url, excerpts, self.domain))
+            for excerpt in extra.get("excerpts") or [citation.snippet]:
+                if isinstance(excerpt, str):
+                    self.cited.append((field, structured.get(field), citation.url, excerpt))
+            if citation.url not in self.seen:
+                self.seen.add(citation.url)
+                self.to_read.append(_Result(citation.url, len(self.to_read), 0))
+
+    # --- time and budget ----------------------------------------------------------------------------------
 
     def elapsed(self) -> float:
-        return time.monotonic() - self.started
+        """Time since the build started, not counting time spent waiting to retry a 429."""
+        now = time.monotonic()
+        waiting = now - self._wait_began if self._waiting else 0.0
+        return now - self.started - self._waited - waiting
+
+    def call_timeout(self) -> float:
+        return CALL_TIMEOUT if self.live else max(self.allowance - self.elapsed(), self.min_window)
 
     def _time_for_call(self, after: float = 0.0) -> bool:
         """Whether a call started ``after`` seconds from now still fits the allowance."""
@@ -209,6 +298,17 @@ class _Build:
             return False
         self.reserved += cost
         return True
+
+    async def _wait_after_429(self) -> None:
+        if self._waiting == 0:
+            self._wait_began = time.monotonic()
+        self._waiting += 1
+        try:
+            await asyncio.sleep(RETRY_DELAY)
+        finally:
+            self._waiting -= 1
+            if self._waiting == 0:
+                self._waited += time.monotonic() - self._wait_began
 
     async def call(self, cost: int, make: Callable[[], Awaitable[T]], retry_lost: bool) -> T | None:
         """One provider call with retries; ``None`` when it never succeeded.
@@ -225,8 +325,8 @@ class _Build:
             except asyncio.CancelledError:
                 raise
             except Exception as error:  # noqa: BLE001 -- every provider failure ends here, never in the request
-                outcome = _classify(error)
-                log.info("%s call for %s: %s (attempt %d): %s", PROVIDER, self.domain, outcome, attempt + 1, error)
+                outcome, status = _classify(error)
+                log.info("call for %s: %s (attempt %d): %s", self.domain, outcome, attempt + 1, error)
                 last = attempt == MAX_RETRIES
                 if outcome == _NO_PAGE:
                     self.spend(cost)
@@ -237,8 +337,16 @@ class _Build:
                     if last or not retry_lost or not self._reserve(cost):
                         return None
                     continue
-                self.refusals += 1
-                if outcome == _REFUSED or last or not self._time_for_call(after=RETRY_DELAY):
+                if outcome == _REFUSED or last:
+                    self.reserved -= cost
+                    return None
+                if status == 429:
+                    await self._wait_after_429()  # not counted toward the allowance
+                    if not self._time_for_call():
+                        self.reserved -= cost
+                        return None
+                    continue
+                if not self._time_for_call(after=RETRY_DELAY):
                     self.reserved -= cost
                     return None
                 await asyncio.sleep(RETRY_DELAY)
@@ -252,18 +360,19 @@ class _Build:
 _NO_PAGE, _LOST, _REFUSED, _RETRYABLE = "no page", "lost", "refused", "refused, retryable"
 
 
-def _classify(error: Exception) -> str:
-    """What a failed call was: refused with an error status (retryable for 429 and 5xx), lost, or no page.
+def _classify(error: Exception) -> tuple[str, int | None]:
+    """What a failed call was -- refused with an error status (retryable for 429 and 5xx), lost, or no page --
+    and its status.
 
     A refusal carries the provider's error status; a timeout or connection failure carries none.
     """
     if isinstance(error, ProviderError):
         status = getattr(error, "status_code", None)
         if status == 429 or (status is not None and status >= 500):
-            return _RETRYABLE
+            return _RETRYABLE, status
         if isinstance(error, ExtractFailedError):
-            return _NO_PAGE
-        return _LOST if status is None else _REFUSED
+            return _NO_PAGE, status
+        return (_LOST if status is None else _REFUSED), status
     if isinstance(error, WebRouterError):
-        return _REFUSED  # configuration or parameter errors: nothing was sent
-    return _LOST
+        return _REFUSED, None  # configuration or parameter errors: nothing was sent
+    return _LOST, None

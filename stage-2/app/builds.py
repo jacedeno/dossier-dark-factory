@@ -21,15 +21,18 @@ log = logging.getLogger("dossier.builds")
 
 @dataclass
 class BuildOutcome:
-    """What a build found: whether any provider call succeeded, and the six fields it decided."""
+    """What a build found: whether any provider call succeeded, and the six fields it decided from its candidates."""
 
     succeeded: bool
     fields: dict[str, dict[str, Any]] = field(default_factory=dict)
 
 
 class Researcher(Protocol):
-    async def research(self, domain: str, spend: Callable[[int], None]) -> BuildOutcome:
-        """Research one company; ``spend`` is called with the units of each provider call as it is made."""
+    async def research(self, domain: str, spend: Callable[[int], None], retrieved_at: str) -> BuildOutcome:
+        """Research one company; ``spend`` is called with the units of each provider call as it is made.
+
+        ``retrieved_at`` is the build's time, given to every candidate it gathers.
+        """
         ...
 
 
@@ -43,8 +46,9 @@ async def _run(dossier: Dossier, started_at: datetime, researcher: Researcher) -
     def spend(units: int) -> None:
         dossier.spent_units += units
 
+    researched_at = format_timestamp(started_at)
     try:
-        outcome = await researcher.research(dossier.domain, spend)
+        outcome = await researcher.research(dossier.domain, spend, researched_at)
     except asyncio.CancelledError:
         raise
     except Exception:
@@ -54,7 +58,7 @@ async def _run(dossier: Dossier, started_at: datetime, researcher: Researcher) -
         dossier.build_task = None
     if outcome.succeeded:
         dossier.fields = outcome.fields
-        dossier.researched_at = format_timestamp(started_at)
+        dossier.researched_at = researched_at
         dossier.state = dossier.completed_state = "ready"
     else:
         dossier.state = dossier.completed_state = "failed"

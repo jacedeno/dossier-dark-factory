@@ -8,8 +8,8 @@ import pytest
 from starlette.testclient import TestClient
 
 from app.builds import BuildOutcome
+from app.candidates import Candidate, decide_fields
 from app.main import build_app
-from app.state import unknown_fields
 
 FIXTURE = {
     "now": "2026-03-01T09:00:00+00:00",
@@ -28,15 +28,14 @@ class ScriptedResearcher:
         self.hold: asyncio.Event | None = None
         self.succeed = True
 
-    async def research(self, domain, spend):
+    async def research(self, domain, spend, retrieved_at):
         self.calls.append(domain)
         spend(3)
         if self.hold is not None:
             await self.hold.wait()
-        fields = unknown_fields()
-        fields["legal_name"] = {"value": f"{domain} Inc.", "status": "known",
-                                "citations": [{"url": f"https://{domain}/", "excerpt": "x", "provider": "nimble"}]}
-        return BuildOutcome(succeeded=self.succeed, fields=fields)
+        found = Candidate("legal_name", f"{domain} Inc.", f"https://{domain}/", "x", "nimble", "own", None,
+                          retrieved_at)
+        return BuildOutcome(succeeded=self.succeed, fields=decide_fields([found]))
 
 
 @pytest.fixture

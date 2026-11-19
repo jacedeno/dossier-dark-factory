@@ -26,7 +26,7 @@ def email_key(email: str) -> str:
 
 
 def unknown_fields() -> dict[str, dict[str, Any]]:
-    return {name: {"value": None, "status": "unknown", "citations": []} for name in FIELDS}
+    return {name: {"value": None, "status": "unknown", "citations": [], "candidates": []} for name in FIELDS}
 
 
 @dataclass
