@@ -7,13 +7,19 @@ One build, in rounds:
 2. Extract the full text of every result page whose snippet names the company but may have been
    cut short.
 3. For each field still unknown (and when a first-round search answered), search for the domain with
-   the field's statement phrases, then extract as in 2.
+   the field's statement phrases, then extract as in 2. When the provider refused calls in round 1,
+   rounds 2 and 3 run concurrently, so retries do not stack up round after round.
 4. When fields are still unknown, start one Nimble research run asking for all six fields and keep
    the claims whose excerpt supports the claimed value.
 
 Every call reserves its full table cost first and is not started when it would take the build above
 the budget. A refused call (error status) costs nothing and is retried; a call that times out or loses
 its connection costs its units.
+
+A build has a time allowance (decision D-30, work order WO-8): against the mock it ends about 9 s
+after it started, whatever status the calls answer with; against the live providers within 300 s.
+No call is started, and no refusal retried, once too little of the allowance is left for it. A call
+already running is never cut short by the allowance.
 """
 
 from __future__ import annotations
@@ -44,9 +50,11 @@ MAX_RESULTS = 10
 LITE_SNIPPET_LIMIT = 300
 
 CALL_TIMEOUT = 45.0  # per request; never below the 30 s the spec requires against live providers
-BUILD_DEADLINE = 285.0  # a build ends within 300 s
 RESEARCH_TIMEOUT = 150.0
-MIN_CALL_WINDOW = 30.0
+# (allowance, least time left to start a call): live calls may take tens of seconds and must get 30 s;
+# against the mock, calls that answer within a second leave the build done within 10 s.
+LIVE_ALLOWANCE, LIVE_MIN_WINDOW = 285.0, 30.0
+MOCK_ALLOWANCE, MOCK_MIN_WINDOW = 9.0, 1.0
 MAX_RETRIES = 3
 RETRY_DELAY = 1.1  # a call repeated within a second of a 429 is refused again
 RESEARCH_FIELD_TYPES = {
@@ -101,6 +109,9 @@ class _Build:
         self.spend = spend
         self.live = live
         self.started = time.monotonic()
+        self.allowance, self.min_window = (LIVE_ALLOWANCE, LIVE_MIN_WINDOW) if live else (MOCK_ALLOWANCE,
+                                                                                          MOCK_MIN_WINDOW)
+        self.refusals = 0
         self.reserved = 0
         self.succeeded = False
         self.supports: list[Support] = []
@@ -110,22 +121,33 @@ class _Build:
 
     async def run(self) -> BuildOutcome:
         first = await asyncio.gather(self.search(self.domain), self.search(company_name(self.domain)))
-        await self.absorb(first)
-        missing = self.missing()
+        to_extract = self.take_results(first)
         searching = any(response is not None for response in first)  # a search that never answered stays down
-        if missing and searching:
-            queries = [f"{self.domain} {' '.join(STATEMENT_PHRASES[field])}" for field in missing]
-            await self.absorb(await asyncio.gather(*(self.search(query) for query in queries)))
+        if self.refusals and searching:
+            # Retries already cost time: run the extracts and the field searches together.
+            await asyncio.gather(self.extract_all(to_extract), self.field_round(self.missing()))
+        else:
+            await self.extract_all(to_extract)
+            if searching:
+                await self.field_round(self.missing())
         if self.missing():
             await self.research_run()
         return BuildOutcome(succeeded=self.succeeded, fields=decide_fields(self.supports))
+
+    async def field_round(self, missing: list[str]) -> None:
+        """One search per missing field, for the domain with that field's statement phrases."""
+        if not missing:
+            return
+        queries = [f"{self.domain} {' '.join(STATEMENT_PHRASES[field])}" for field in missing]
+        responses = await asyncio.gather(*(self.search(query) for query in queries))
+        await self.extract_all(self.take_results(responses))
 
     def missing(self) -> list[str]:
         known = known_fields(self.supports)
         return [field for field in FIELDS if field not in known]
 
-    async def absorb(self, responses: list[Any]) -> None:
-        """Take supporting excerpts from new result pages, extracting those whose snippet may be cut."""
+    def take_results(self, responses: list[Any]) -> list[str]:
+        """Take supporting excerpts from new result pages; return those to extract, whose snippet may be cut."""
         to_extract = []
         for response in responses:
             for result in getattr(response, "results", None) or []:
@@ -138,8 +160,11 @@ class _Build:
                 self.supports.extend(snippet_supports(url, snippet, complete, self.domain, PROVIDER))
                 if not complete and names_company(f"{result.title}\n{snippet}", self.domain):
                     to_extract.append(url)
-        pages = await asyncio.gather(*(self.extract(url) for url in to_extract))
-        for url, text in zip(to_extract, pages):
+        return to_extract
+
+    async def extract_all(self, urls: list[str]) -> None:
+        pages = await asyncio.gather(*(self.extract(url) for url in urls))
+        for url, text in zip(urls, pages):
             if text:
                 self.supports.extend(page_supports(url, text, self.domain, PROVIDER))
 
@@ -157,10 +182,7 @@ class _Build:
         return response.documents[0].content or None
 
     async def research_run(self) -> None:
-        window = BUILD_DEADLINE - self.elapsed()
-        if window < MIN_CALL_WINDOW + 10:
-            return
-        timeout = min(RESEARCH_TIMEOUT, window)
+        timeout = min(RESEARCH_TIMEOUT, LIVE_ALLOWANCE - self.elapsed())
         response = await self.call(COST_RESEARCH, lambda: asyncio.wait_for(self.router.research(
             research_query(self.domain), output_schema=research_schema(), timeout=None), timeout), retry_lost=False)
         if response is None:
@@ -177,10 +199,12 @@ class _Build:
     def elapsed(self) -> float:
         return time.monotonic() - self.started
 
+    def _time_for_call(self, after: float = 0.0) -> bool:
+        """Whether a call started ``after`` seconds from now still fits the allowance."""
+        return self.allowance - self.elapsed() - after >= self.min_window
+
     def _reserve(self, cost: int) -> bool:
-        if self.reserved + cost > BUDGET_UNITS:
-            return False
-        if BUILD_DEADLINE - self.elapsed() < MIN_CALL_WINDOW:
+        if self.reserved + cost > BUDGET_UNITS or not self._time_for_call():
             return False
         self.reserved += cost
         return True
@@ -212,7 +236,8 @@ class _Build:
                     if last or not retry_lost or not self._reserve(cost):
                         return None
                     continue
-                if outcome == _REFUSED or last:
+                self.refusals += 1
+                if outcome == _REFUSED or last or not self._time_for_call(after=RETRY_DELAY):
                     self.reserved -= cost
                     return None
                 await asyncio.sleep(RETRY_DELAY)

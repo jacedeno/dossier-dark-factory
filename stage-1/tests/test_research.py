@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import time
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -188,3 +189,48 @@ def test_value_with_most_pages_wins_and_cites_only_its_excerpts():
     fields = decide_fields(supports)
     assert fields["founded_year"]["value"] == 2015
     assert [c["url"] for c in fields["founded_year"]["citations"]] == ["https://b.test/1", "https://c.test/1"]
+
+
+class RateLimitedRouter(FakeRouter):
+    """Every distinct call is refused with 429 three times, then answered, as the mock's rate_limit fault does."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        self.attempts: dict[tuple[str, str], int] = {}
+
+    def _refuse_first_three(self, method, key):
+        count = self.attempts.get((method, key), 0)
+        self.attempts[(method, key)] = count + 1
+        if count < 3:
+            raise provider_error(429)
+
+    async def search(self, query, **kwargs):
+        self._refuse_first_three("search", query)
+        return await super().search(query, **kwargs)
+
+    async def extract(self, urls, **kwargs):
+        self._refuse_first_three("extract", urls[0])
+        return await super().extract(urls, **kwargs)
+
+    async def research(self, query, **kwargs):
+        self._refuse_first_three("research", query)
+        return await super().research(query, **kwargs)
+
+
+def test_mock_build_ends_within_its_allowance_when_every_call_is_rate_limited(monkeypatch):
+    # The real timings scaled down by ten: a 9 s allowance, 1.1 s between retries.
+    monkeypatch.setattr(research, "MOCK_ALLOWANCE", 0.9)
+    monkeypatch.setattr(research, "MOCK_MIN_WINDOW", 0.1)
+    monkeypatch.setattr(research, "RETRY_DELAY", 0.11)
+    snippet = "Acme Robotics " + "w" * 400
+    router = RateLimitedRouter(
+        results={DOMAIN: [Result("https://a.test/1", "Acme Robotics was founded in 2014.")],
+                 "acme robotics": [Result("https://a.test/2", snippet)]},
+        pages={"https://a.test/2": "Acme Robotics raised $12M."})
+    clock = time.monotonic()
+    outcome, spent, calls = run(router)
+    assert time.monotonic() - clock <= 0.9 + 0.15
+    assert outcome.succeeded and outcome.fields["founded_year"]["value"] == 2014
+    assert outcome.fields["funding_total"]["value"] == 12_000_000  # extracted while field searches ran
+    assert not any(kind == "research" for kind, _ in calls)  # no time left to start it
+    assert spent <= research.BUDGET_UNITS
