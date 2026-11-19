@@ -330,3 +330,12 @@ shape is fixed if WO-3 is waiting on anything.
   (3) Plan A wins D-58(3) (66 vs 65 correct fields) and is used on both paths.
   (4) The implementer's "correct" is measured against its own full-enumeration build; it is indicative
   only. The reviewer's oracle (§4) is the figure that judges.
+- **D-60 (reviewer verdict notes 2 and 3, at acceptance of 30e0c3e).**
+  (1) **Correction to D-47:** export keeps `format_version: 1`, as stage-1.md §10 requires and stage 2
+  does not change ("wrong track/version → 422"); the exported state carries `schema: 2` with every
+  field's candidates. Import accepts a stage-1 state (no `schema`) and a stage-2 state (`schema: 2`).
+  Where D-47 says "format_version 2", read "state schema 2". The specification wins over the brief.
+  (2) On the render path, when the domain search finds nothing new worth reading, the stop rule of
+  D-59 (2) ends the enumeration before the name search. No change in stage 2: the rule was chosen by
+  measurement, and neither the sample corpus nor the reviewer's probe corpus has such a company.
+  Recorded as a known gap in the outcome.
