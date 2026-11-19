@@ -234,3 +234,18 @@ WO-4 (pure, testable without the mock), WO-2, WO-3, WO-5, WO-6, WO-7.
   an amount" for `founded_year` and `headcount_range`. (c) When several values are supported, the
   field is correct when it holds any one of them and every citation supports that value; D-17's
   tie-break is the service's choice and not a correctness criterion.
+- **D-29 (D-15 measurement, delivery 98a5027).** Keep the research fallback. §4 defines research claims
+  as evidence, so a field that only research reaches must be `known`; dropping research would turn
+  8 of 72 fields into wrong unknowns (about 64/72 correct). Unit savings must never cost a correct field.
+  Allowed refinement of D-16: a lite snippet whose length shows it is the page's whole prose (shorter
+  than the documented snippet cap) is complete served text and may be cited; a snippet that may be
+  truncated is never cited. When it is unsure (live mode), the service extracts instead.
+- **D-30 (10 s bound under refusals).** The 10 s bound of §8 applies whenever each provider call
+  answers, with any status, within one second, so it also applies under 429/500 answers, throttle and
+  weather. A build must keep a time allowance against non-live providers (finish ≤ about 9 s after
+  the request): stop retrying and stop starting calls when the allowance is spent, then complete
+  `ready` with what it has, or `failed` if no call succeeded. Run independent calls concurrently to
+  cut sequential retry rounds. Live mode keeps the D-20 rules.
+- **WO-8 (from D-30).** Make every build end within 10 s of its request when each call answers within
+  1 s with any status, including permanent `rate_limit` on all methods, without losing fields when
+  there are no faults. Add a probe or unit test for it, measure the cost workload again, and deliver.
