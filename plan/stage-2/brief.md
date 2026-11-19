@@ -312,3 +312,21 @@ shape is fixed if WO-3 is waiting on anything.
   beyond the 15th and research-only pages, which only a measurement can settle.
   (4) The reviewer measures the §4 workload on the render path as the primary figure and the Kernel path
   as the secondary figure, because the harness mock here runs without Kernel sessions.
+- **D-59 (implementer, D-58 measurement; dev mock, §4 workload, implementer's runner).** Measured:
+  Kernel path full enumeration 72/72 at 608 units; with the D-58(2) stop rule 67/72 at 523 units. Render
+  path plan A 66/72 at 870 units, plan B 65/72 at 854 units. Rulings:
+  (1) The D-58(2) stop-at-first-empty-search rule is **withdrawn on the Kernel path**. D-42 makes the
+  evidence every page any search naming the company could return, and each field search finds
+  different pages, so an empty search does not predict the next one; stopping lost 5 fields that the
+  specification requires (every value an evidence page supports is a candidate). The Kernel path runs
+  the full enumeration of 414083c: domain, name, the 6 domain+field searches, and the 6 name+field
+  searches when the name search finds pages the domain searches did not. Reason for the cost: +85
+  units over the 12 builds buys 5 specified fields; this is recorded here so it is not a regression.
+  (2) Render path: the cap of 4 searches beyond the domain search stays (80-unit budget). The
+  stop-at-first-empty rule is decided there by measurement like D-58(3): run plan A with and without
+  it on the §4 workload, Kernel variables unset; more correct fields wins, on a tie fewer units. The
+  order of the capped searches must be generic (a fixed field order written in the code), never chosen
+  from sample data.
+  (3) Plan A wins D-58(3) (66 vs 65 correct fields) and is used on both paths.
+  (4) The implementer's "correct" is measured against its own full-enumeration build; it is indicative
+  only. The reviewer's oracle (§4) is the figure that judges.
