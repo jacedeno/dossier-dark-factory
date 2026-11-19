@@ -260,3 +260,8 @@ WO-4 (pure, testable without the mock), WO-2, WO-3, WO-5, WO-6, WO-7.
   (verbatim from served text for that URL, from prose, 1–500 characters) and Appendix A.
 - **WO-9 (from D-31).** Make sure live mode never cites from a search snippet (case 2 included); add a
   unit test for it. Deliver with WO-8.
+- **D-32 (verdict c1e7580 on 98a5027, findings to work orders).** F-1 (13.5 s under permanent
+  rate_limit) is upheld and is WO-8. F-2 is upheld only for live mode, which is WO-9. In non-live mode
+  D-31 (2) governs: a sentence closed before the cut of a capped snippet may be cited. The five
+  citations named in F-2 conform if each is verbatim served prose for its URL and passes Appendix A.
+  The implementer keeps mock case (2). Reason: D-31 was ruled before the verdict and covers this case.
