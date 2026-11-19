@@ -3,11 +3,12 @@ D-47).
 
 The exported ``state`` object is this service's own format: users with their password hashes, bearer
 tokens, dossiers as of their last completed build with every field's candidates, and completed
-idempotent requests. Import takes this format (version 2) and the stage-1 service's (version 1, fields
-without candidates). Import checks every part of the payload and builds a fresh :class:`State`, so an
-invalid payload changes nothing.
+idempotent requests. ``format_version`` stays 1, as stage-1.md §10 requires; the state itself carries
+``schema: 2``. Import takes that state and the stage-1 service's (no ``schema``, fields without
+candidates). Import checks every part of the payload and builds a fresh :class:`State`, so an invalid
+payload changes nothing.
 
-Imported fields are always derived again from their candidates by the selection rule. A version-1
+Imported fields are always derived again from their candidates by the selection rule. A stage-1
 field's candidates are its exported citations, the served text the stage-1 export records: one per
 distinct citation URL (its first excerpt), with the field's value and the citation's provider, no kind
 and no publication time, retrieved at the dossier's ``researched_at``.
@@ -27,8 +28,10 @@ from app.state import Dossier, IdempotentRecord, State, User, email_key
 from app.support import FIELDS
 
 TRACK = "dossier"
-FORMAT_VERSION = 2
-IMPORTED_VERSIONS = (1, 2)
+FORMAT_VERSION = 1  # stage-1.md §10: the document's version never changes
+STATE_SCHEMA = 2  # this service's state format; the stage-1 service's state has no schema key
+STAGE1_SCHEMA = 1
+IMPORTED_SCHEMAS = (STAGE1_SCHEMA, STATE_SCHEMA)
 COMPLETED_STATES = ("ready", "failed")
 INTEGER_FIELDS = ("founded_year", "funding_total")
 
@@ -53,6 +56,7 @@ def _export_dossier(dossier: Dossier) -> dict[str, Any]:
 
 def _export_state(state: State) -> dict[str, Any]:
     return {
+        "schema": STATE_SCHEMA,
         "users": [{"id": u.id, "email": u.email, "password_hash": u.password_hash, "display_name": u.display_name}
                   for u in state.users.values()],
         "tokens": dict(state.tokens),
@@ -135,7 +139,7 @@ def _v2_candidates(name: str, field: Any) -> list[Candidate]:
     return found
 
 
-def _import_dossier(entry: Any, version: int) -> Dossier:
+def _import_dossier(entry: Any, schema: int) -> Dossier:
     entry = _object(entry, "dossier")
     domain = _string(entry, "domain", "dossier")
     _require(normalise_domain(domain) == domain, "dossier domain must be normalised")
@@ -150,14 +154,16 @@ def _import_dossier(entry: Any, version: int) -> Dossier:
     _require(_is_int(spent) and spent >= 0, "spent_units must be a non-negative integer")
     candidates: list[Candidate] = []
     for name in FIELDS:
-        candidates.extend(_v1_candidates(name, fields[name], researched_at) if version == 1
+        candidates.extend(_v1_candidates(name, fields[name], researched_at) if schema == STAGE1_SCHEMA
                           else _v2_candidates(name, fields[name]))
     return Dossier(id=_string(entry, "id", "dossier"), domain=domain, state=state, fields=decide_fields(candidates),
                    researched_at=researched_at, spent_units=spent, completed_state=state)
 
 
-def _import_state(raw: Any, version: int) -> State:
+def _import_state(raw: Any) -> State:
     raw = _object(raw, "state")
+    schema = raw.get("schema", STAGE1_SCHEMA)
+    _require(_is_int(schema) and schema in IMPORTED_SCHEMAS, f"state schema must be one of {list(IMPORTED_SCHEMAS)}")
     state = State()
     for entry in _list(raw.get("users"), "users"):
         entry = _object(entry, "user")
@@ -172,7 +178,7 @@ def _import_state(raw: Any, version: int) -> State:
         _require(isinstance(user_id, str) and user_id in state.users, "token must belong to a known user")
         state.tokens[token] = user_id
     for entry in _list(raw.get("dossiers"), "dossiers"):
-        dossier = _import_dossier(entry, version)
+        dossier = _import_dossier(entry, schema)
         _require(dossier.domain not in state.dossiers, "dossier domains must be distinct")
         state.dossiers[dossier.domain] = dossier
     for entry in _list(raw.get("idempotency"), "idempotency"):
@@ -207,6 +213,6 @@ def import_document(document: dict[str, Any]) -> State:
     if document["track"] != TRACK:
         raise validation(f"track must be {TRACK!r}")
     version = document["format_version"]
-    if not _is_int(version) or version not in IMPORTED_VERSIONS:
-        raise validation(f"format_version must be one of {list(IMPORTED_VERSIONS)}")
-    return _import_state(document["state"], version)
+    if not _is_int(version) or version != FORMAT_VERSION:
+        raise validation(f"format_version must be {FORMAT_VERSION}")
+    return _import_state(document["state"])

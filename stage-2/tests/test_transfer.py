@@ -36,7 +36,8 @@ def test_round_trip_keeps_tokens_dossiers_and_replays(researcher):
         exported = source.get("/_test/export")
         assert exported.status_code == 200
         document = exported.json()
-        assert document["track"] == "dossier" and document["format_version"] == 2
+        assert document["track"] == "dossier" and document["format_version"] == 1
+        assert document["state"]["schema"] == 2
 
         destination.post("/_test/reset", json={"now": "2027-01-01T00:00:00+00:00", "users": []})
         destination.post("/_test/clock", json={"now": "2027-02-01T00:00:00+00:00"})
@@ -90,7 +91,8 @@ def test_building_dossier_exports_as_last_completed_build(researcher):
     [
         lambda d: d.pop("track"),
         lambda d: d.update(track="other"),
-        lambda d: d.update(format_version=3),
+        lambda d: d.update(format_version=2),
+        lambda d: d["state"].update(schema=3),
         lambda d: d["state"]["dossiers"][0]["fields"]["legal_name"]["candidates"][0].update(kind="blog"),
         lambda d: d["state"]["dossiers"][0]["fields"]["legal_name"]["candidates"][0].update(value=7),
         lambda d: d["state"]["dossiers"][0]["fields"]["legal_name"]["candidates"][0].update(published_at="soon"),
@@ -196,7 +198,7 @@ def test_contested_field_round_trips_with_candidates(researcher):
         source.post("/_test/reset", json=FIXTURE)
         users = source.get("/_test/export").json()["state"]["users"]
         document = stage1_document(users, {})
-        document["format_version"] = 2
+        document["state"]["schema"] = 2
         fields = document["state"]["dossiers"][0]["fields"]
         fields["ceo"] = {"value": "x", "status": "contested", "citations": [], "candidates": [
             {"value": "Sam Ortiz", "url": "https://bizdata.test/acme", "excerpt": "Acme CEO: Sam Ortiz.",
