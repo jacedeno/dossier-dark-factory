@@ -89,3 +89,15 @@ time.
 
 Both are re-checked on the next delivery with P-17 and the extract-fault run in
 `probes/snippet_citations.py`, together with the full ledger, the harness check and the workload.
+
+## Addendum after ruling D-31 (`3b2ab948858c3981bdc23737f26dbdc07ae2f36b`)
+
+D-31 amends D-16/D-29. In mock mode, citing a snippet shorter than the cap (case 1), and citing the
+sentences the A.1 splitter closes before the cut (case 2), now conform. Judged on the spec, every
+citation of the extract-fault run (29 citations, including the 5 listed under F-2) is verbatim in
+served prose for its URL and supports its value by the reviewer oracle.
+
+**F-2 is narrowed and stands under D-31.** In live mode no search snippet may be cited. At 98a5027,
+`stage-1/app/research.py:137` sets `complete = False` in live mode, and `stage-1/app/evidence.py:48-49`
+still returns every sentence except the last of the snippet as citations (case 2 live). WO-9
+covers it. The verdict remains **REJECT** (F-1, F-2 narrowed).
