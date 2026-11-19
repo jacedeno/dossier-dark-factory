@@ -312,6 +312,11 @@ def _company_matches(text: str, domain: str) -> list[re.Match[str]]:
     return [*_whole_word(company_name(domain), text), *_whole_word(domain, text)]
 
 
+def names_company(text: str, domain: str) -> bool:
+    """Whether the text names the company by its name or its domain, as A.2 matches them."""
+    return bool(_company_matches(normalise_whitespace(text), domain))
+
+
 def _legal_suffix_end(text: str, cursor: int) -> int | None:
     """End of the shortest ``[,] <suffix>`` that starts at ``cursor`` with no letter or digit after it."""
     ends = []

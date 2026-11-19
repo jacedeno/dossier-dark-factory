@@ -11,9 +11,10 @@ from starlette.responses import Response
 from starlette.routing import Route
 
 from app import api_auth, api_control, api_dossiers
-from app.builds import BuildOutcome, Researcher
+from app.builds import Researcher
 from app.clock import Clock
 from app.http import ApiError
+from app.research import WebResearcher
 from app.state import Service
 
 log = logging.getLogger("dossier")
@@ -38,13 +39,6 @@ async def on_unexpected_error(request: Request, exc: Exception) -> Response:
     return ApiError(500, "internal_error", "unexpected server error").response()
 
 
-class _NoResearch:
-    """Placeholder until the research pipeline lands: every build fails without a provider call."""
-
-    async def research(self, domain, spend):
-        return BuildOutcome(succeeded=False)
-
-
 def build_app(researcher: Researcher | None = None) -> Starlette:
     routes = [
         Route("/health", api_control.health, methods=["GET"]),
@@ -67,7 +61,7 @@ def build_app(researcher: Researcher | None = None) -> Starlette:
     )
     app.state.service = Service()
     app.state.clock = Clock()
-    app.state.researcher = researcher or _NoResearch()
+    app.state.researcher = researcher or WebResearcher()
     return app
 
 
