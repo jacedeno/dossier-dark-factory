@@ -124,10 +124,10 @@ rows stage 2 changes. One row per requirement.
 |---|---|---|---|
 | S-80 | A stage-2 service accepts an export of our stage-1 service (frozen `stage-1/` at 9ac966a) | Q-50: stage-1 image builds dossiers, export, import into stage-2 → 204 | |
 | S-81 | A browser signed in before the export/import stays signed in afterwards (token issued by stage 1 and by stage 2 before the import, D-48) | Q-50 + Q-51 (Playwright session continues; API 200 with both tokens) | |
-| S-82 | Imported dossiers appear in the list and on their screens; each imported field gains one candidate per page whose served text supported a value in the last ready stage-1 build, excerpt from that text, provider that served it, kind/published as recorded or null, `retrieved_at` = `researched_at`; value/status/citations follow the rule | Q-50: compare with the stage-1 export's citations and the stage-1 build's mock log | |
+| S-82 | Imported dossiers appear in the list and on their screens; each imported field gains one candidate per page whose served text supported a value in the last ready stage-1 build, excerpt from that text, provider that served it, kind/published as recorded or null, `retrieved_at` = `researched_at`; value/status/citations follow the rule | Q-50, judged by D-57 (brief §6 at a6ee925): one candidate per distinct exported citation URL (first excerpt), value = field value, provider = citation's, kind/published_at null, retrieved_at = researched_at; every imported v1 field known or unknown, never contested; no provider call on import. Excerpts also checked against the stage-1 build's mock log | |
 | S-83 | A research/refresh whose response was lost before export stays retryable after import with the same key and body; the UI recovers the original response and shows the imported dossier | Q-52: (a) API: POST with key K on the stage-1 service, response discarded, export, import into stage-2, same K and body → 200 with the original body, no build; (b) Playwright on stage 2: lose the response, export, reset, import, retry from the same page → original response, dossier shown | |
 | S-84 | The next completed build replaces imported candidates | Q-50: refresh after import, candidates are the new build's | |
-| S-85 | Export format v2 round-trips candidates; v1 and v2 imports validated atomically; invalid → 422 and unchanged | Q-53 | |
+| S-85 | Export format v2 round-trips candidates and loses nothing (D-57); v1 and v2 imports validated atomically; invalid → 422 and unchanged | Q-53 | |
 
 ## Inherited stage-1 rows changed by stage 2
 
