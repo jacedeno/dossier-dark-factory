@@ -45,7 +45,7 @@ docker run -d --name $P-d30mock --network $P-internal -e MOCK_ADMIN_TOKEN=review
   -v "$WEB/corpus/sample:/data/corpus:ro" $MOCK_IMG >/dev/null
 docker run -d --name $P-d30 --network $P-internal --cpus 2 --memory 3g -e PORT=8080 \
   -e NIMBLE_API_KEY=local -e NIMBLE_BASE_URL=http://$P-d30mock:8080/nimble $IMG >/dev/null
-docker run --rm --network $P-internal $MOCK_IMG python - <<'EOF' || fail=1
+docker run --rm -i --network $P-internal $MOCK_IMG python - <<'EOF' || fail=1
 import json, time, urllib.request as u
 B = "http://dossier-dark-factory-reviewer-d30:8080"
 def call(m, path, body=None, tok=None, key=None):

@@ -731,6 +731,22 @@ def p17(p):
     d, _ = svc.wait(t, "pemberton-analytics.test", timeout=60)
     p.check(d["state"] == "ready", f"research-error build {d['state']}")
     mock.reset(0)
+    # j) D-30: permanent rate_limit on every method; calls answer within 1 s, so the build ends within 10 s
+    mock.fault("nimble", all3, "rate_limit")
+    svc.create(t, "brightwater-labs.test")
+    d, wall = svc.wait(t, "brightwater-labs.test", timeout=60)
+    p.check(wall <= 10, f"rate_limit-all build took {wall:.1f}s (> 10 s, D-30)")
+    p.check(d["state"] in ("ready", "failed"), f"rate_limit-all state {d['state']}")
+    p.note(f"rate_limit all-methods build {wall:.1f}s state {d['state']}")
+    mock.reset(0)
+    # k) D-30: permanent 500 on every method; ends within 10 s, failed
+    mock.fault("nimble", all3, "error")
+    svc.create(t, "halvorsen-robotics.test")
+    d, wall = svc.wait(t, "halvorsen-robotics.test", timeout=60)
+    p.check(wall <= 10, f"error-all build took {wall:.1f}s (> 10 s, D-30)")
+    p.check(d["state"] == "failed", f"error-all state {d['state']}")
+    p.note(f"error all-methods build {wall:.1f}s")
+    mock.reset(0)
     # i) search errors only: the service must not 5xx; state is ready or failed by its calls
     mock.fault("nimble", ["search"], "error")
     svc.create(t, "ferncliff-foods.test")

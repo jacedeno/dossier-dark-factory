@@ -1,9 +1,11 @@
 """Reconstruct each company's evidence (section 4) from a mock corpus set and compute the
 expected field outcomes with the reviewer's Appendix A oracle.
 
-Evidence for a company in an epoch (reviewer interpretation, posted to the coordinator):
+Evidence for a company in an epoch (ruling D-28 (a)):
   * every prose sentence of every searchable page served in that epoch, from any corpus file
-    (a search naming the company can return any page; support then requires naming it);
+    (a search naming the company can return any page; support then requires naming it).
+    The prose is the text search and extract serve: a page's `static_text` when it has one
+    (its `text` is then what only a rendering browser shows), otherwise its `text`;
   * every nimble research entry for the company in that epoch whose excerpt supports the
     claimed value by Appendix A.
 
@@ -46,7 +48,10 @@ def expected(corpus: dict[str, dict], domain: str, epoch: int) -> dict:
         for page in d["pages"]:
             if epoch not in page["epochs"] or page.get("searchable", True) is False:
                 continue
-            for s in sentences(page["text"]):
+            if page.get("disclosures"):
+                raise SystemExit(f"disclosure controls not supported by the oracle: {page['url']}")
+            served = page["static_text"] if page.get("static_text") is not None else page["text"]
+            for s in sentences(served):
                 for f in FIELDS:
                     v = supported_value(s, f, domain)
                     if v is not None:
