@@ -136,18 +136,27 @@ class KernelPages:
             log.info("kernel open failed (%s): %s", status, error)
             raise KernelUnavailable(f"kernel open failed: {error}") from None
         try:
-            if self._playwright is None:
-                from playwright.async_api import async_playwright
-
-                self._playwright = await async_playwright().start()
+            await self._start_playwright()
             browser = await self._playwright.chromium.connect_over_cdp(handle.cdp_url, timeout=CONNECT_TIMEOUT_MS)
             context = browser.contexts[0] if browser.contexts else await browser.new_context()
         except Exception as error:  # noqa: BLE001
-            self._closed_until = time.monotonic() + ERROR_PAUSE
+            self._closed_until = max(self._closed_until, time.monotonic() + ERROR_PAUSE)
             log.info("kernel connect failed: %s", error)
             await _quietly(handle.release())
             raise KernelUnavailable(f"kernel connect failed: {error}") from None
         return _Session(handle=handle, browser=browser, context=context)
+
+    async def _start_playwright(self) -> None:
+        """Start the Playwright driver once; a driver that cannot start keeps Kernel closed for good."""
+        if self._playwright is not None:
+            return
+        from playwright.async_api import async_playwright
+
+        try:
+            self._playwright = await async_playwright().start()
+        except Exception:
+            self._closed_until = float("inf")
+            raise
 
     async def _drop(self, session: _Session) -> None:
         if session in self._sessions:
