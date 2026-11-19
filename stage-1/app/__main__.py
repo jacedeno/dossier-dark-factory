@@ -10,6 +10,7 @@ import uvicorn
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    logging.getLogger("httpx").setLevel(logging.WARNING)  # one line per provider request is noise
     port = int(os.environ.get("PORT") or "8080")
     uvicorn.run(
         "app.main:app",
