@@ -399,12 +399,15 @@ def _headcount_values(numbers: list[_Number]) -> list[Value]:
     return [headcount_range(int(n.value)) for n in numbers if "." not in n.text and n.value >= 1]
 
 
-def _funding_values(amounts: list[_Amount]) -> list[Value | None]:
-    """Each amount in whole dollars; ``None`` for one that is not a whole number of dollars."""
-    return [int(a.dollars) if a.dollars == a.dollars.to_integral_value() else None for a in amounts]
+def _funding_values(amounts: list[_Amount]) -> list[Value]:
+    """Each amount in whole dollars; one that is not a whole number of dollars is no value (A.5, ruling D-26).
+
+    Such an amount is still an amount, so the numbers in it stay masked for the other fields.
+    """
+    return [int(a.dollars) for a in amounts if a.dollars == a.dollars.to_integral_value()]
 
 
-def _format_values(text: str, field: str, domain: str) -> list[Value | None]:
+def _format_values(text: str, field: str, domain: str) -> list[Value]:
     if field == "legal_name":
         return list(_legal_name_values(text, domain))
     if field == "hq_city":
@@ -438,8 +441,8 @@ def supported_values(excerpt: str, domain: str) -> dict[str, Value]:
         if not _STATEMENT_PATTERNS[field].search(text):
             continue
         values = _format_values(text, field, domain)
-        if values and None not in values and len(set(values)) == 1:
-            result[field] = values[0]  # type: ignore[assignment]
+        if values and len(set(values)) == 1:
+            result[field] = values[0]
     return result
 
 

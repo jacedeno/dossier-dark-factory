@@ -271,6 +271,13 @@ def test_not_dollar_amounts(amount):
     assert "funding_total" not in supported_values(f"Acme Robotics has raised {amount} so far.", ACME)
 
 
+def test_non_whole_amount_is_ignored_but_still_masks_numbers():
+    assert supported_values("Acme Robotics raised $12M at $0.5 per share.", ACME)["funding_total"] == 12_000_000
+    assert supported_values("Acme Robotics was founded in 2014 and raised $1999.5 in fees.", ACME)[
+        "founded_year"] == 2014
+    assert "headcount_range" not in supported_values("Acme Robotics staff raised $12.5 each.", ACME)
+
+
 def test_two_different_amounts_support_nothing():
     assert "funding_total" not in supported_values("Acme Robotics raised $12M after $3M.", ACME)
 
