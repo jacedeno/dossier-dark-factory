@@ -267,4 +267,15 @@ and WO-3 are pure and testable without the mock, so they can start right after W
 
 ## 6. Rulings
 
-(none yet)
+- **D-76 (implementer Q-1, the earlier value's `true_from` in history typing).** The earlier value's
+  `true_from` is the one the field has in the dossier just before the build completes: its selected
+  candidate's `true_from` in the current candidate set (the last ready build's), not the `true_from`
+  recorded in the field's latest history entry. For `executives`, each earlier member's `true_from` is
+  its title's selected candidate's in the current state. Reason: the specification says a selected
+  value's `true_from` is that of its selected candidate, and a same-value build updates the candidates
+  without adding an entry, so the current candidate is the one that says when the earlier value held.
+- **D-77 (implementer Q-2, `spent_units` in an `as_of` response).** The total over completed builds
+  (`ready` and `failed`) whose time is at or before `as_of`. A build still running is not counted until
+  it completes (or is closed as `failed` at start after an abrupt stop, D-71). Reason: `as_of` answers as
+  the service had it; a running build's spend is not final, and counting it would make two reads at the
+  same `as_of` differ.
