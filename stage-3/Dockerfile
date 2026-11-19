@@ -18,7 +18,9 @@ RUN pip install -r requirements.txt
 
 COPY app ./app
 
-RUN useradd --system --no-create-home dossier
+# The durable state lives in /srv/data on the container's own filesystem: it survives a container
+# restart, and a fresh container starts empty.
+RUN useradd --system --no-create-home dossier && mkdir /srv/data && chown dossier /srv/data
 USER dossier
 
 EXPOSE 8080

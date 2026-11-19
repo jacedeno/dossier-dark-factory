@@ -62,8 +62,7 @@ def builds():
 
 
 @pytest.fixture
-def client(builds, tmp_path, monkeypatch):
-    monkeypatch.setenv("DOSSIER_DATA_DIR", str(tmp_path))
+def client(builds):
     with TestClient(build_app(builds)) as c:
         assert c.post("/_test/reset", json=FIXTURE).status_code == 204
         c.headers["Authorization"] = "Bearer " + c.post(

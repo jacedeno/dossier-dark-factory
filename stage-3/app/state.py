@@ -13,6 +13,7 @@ from __future__ import annotations
 import asyncio
 import secrets
 from dataclasses import dataclass, field
+from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
 from app.candidates import Candidate, unknown_field
@@ -153,10 +154,12 @@ class Service:
     def __init__(self, state: State | None = None) -> None:
         self.state = state or State()
 
-    def replace(self, state: State) -> None:
-        """Make ``state`` current: stop the old state's builds and detach it from the store."""
+    def replace(self, state: State, clock: datetime | None) -> None:
+        """Make ``state`` current and store it with the clock: stop the old state's builds and detach it."""
         store = self.state.store
         self.state.stop_builds()
         self.state.store = None
         state.store = store
         self.state = state
+        if store is not None:
+            store.replace_all(state, clock)

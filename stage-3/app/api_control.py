@@ -64,8 +64,8 @@ async def reset(request: Request) -> Response:
                             display_name=user["display_name"]))
     service: Service = request.app.state.service
     clock: Clock = request.app.state.clock
-    service.replace(state)
     clock.set(now)
+    service.replace(state, now)
     return empty_response()
 
 
@@ -78,8 +78,9 @@ async def import_state(request: Request) -> Response:
     body = await read_json_object(request)
     state = import_document(body)
     service: Service = request.app.state.service
+    clock: Clock = request.app.state.clock
     carry_over_tokens(service.state, state)  # browsers signed in before the upgrade stay signed in
-    service.replace(state)
+    service.replace(state, clock.fixed)
     return empty_response()
 
 
@@ -90,4 +91,6 @@ async def set_clock(request: Request) -> Response:
     if not clock.can_move_to(now):
         raise validation("now is earlier than the current clock time")
     clock.set(now)
+    service: Service = request.app.state.service
+    service.state.save(clock=now)  # the clock reads the same after a restart (stage-3.md "Restarts")
     return empty_response()

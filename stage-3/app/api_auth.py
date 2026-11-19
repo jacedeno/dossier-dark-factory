@@ -38,6 +38,7 @@ async def signup(request: Request) -> Response:
     user = User(id=new_id("u"), email=email, password_hash=password_hash, display_name=display_name)
     state.add_user(user)
     token = state.issue_token(user.id)
+    state.save(users=[user], tokens=[token])
     return json_response({"user_id": user.id, "display_name": user.display_name, "token": token}, 201)
 
 
@@ -54,5 +55,6 @@ async def login(request: Request) -> Response:
             raise unauthenticated("wrong email or password")
         if service.state is state:
             token = state.issue_token(user.id)
+            state.save(tokens=[token])
             return json_response({"user_id": user.id, "display_name": user.display_name, "token": token})
         # The state was replaced while the password was checked: log in against the new one.

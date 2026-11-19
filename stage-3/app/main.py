@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import logging
+import os
+from contextlib import asynccontextmanager
+from typing import AsyncIterator
 
 from starlette.applications import Starlette
 from starlette.exceptions import HTTPException
@@ -16,6 +19,9 @@ from app.clock import Clock
 from app.http import ApiError
 from app.research import WebResearcher
 from app.state import Service
+from app.store import Store
+
+DATA_DIR = "data"  # relative to the working directory: /srv/data in the container (Dockerfile)
 
 log = logging.getLogger("dossier")
 
@@ -69,11 +75,27 @@ def build_app(researcher: Researcher | None = None) -> Starlette:
             HTTPException: on_http_error,
             Exception: on_unexpected_error,
         },
+        lifespan=_lifespan,
     )
-    app.state.service = Service()
-    app.state.clock = Clock()
     app.state.researcher = researcher or WebResearcher()
     return app
+
+
+@asynccontextmanager
+async def _lifespan(app: Starlette) -> AsyncIterator[None]:
+    """Load the stored state before serving (so /health answers only once it is loaded); close it after."""
+    store = Store(os.environ.get("DOSSIER_DATA_DIR") or DATA_DIR)
+    state, clock = store.load()
+    state.store = store
+    app.state.service = Service(state)
+    app.state.clock = Clock(clock)
+    log.info("state loaded: %d users, %d dossiers, %d feed entries", len(state.users), len(state.dossiers),
+             len(state.feed))
+    try:
+        yield
+    finally:
+        app.state.service.state.stop_builds()
+        store.close()
 
 
 app = build_app()
