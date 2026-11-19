@@ -294,3 +294,21 @@ shape is fixed if WO-3 is waiting on anything.
   text supported, and supporting pages beyond the 5 cited, cannot be reconstructed; `stage-1/` is
   frozen, so this is recorded as a gap in the outcome, not a work order. Stage-2's own v2 export
   records every candidate, so a v2 round trip loses nothing.
+- **D-58 (implementer, render-path budget; interim numbers on dev mock: Kernel path 608 units, 45–59
+  per build; render path 920 units, 69–80 per build, pages lost to the 80-unit cap).** The harness mock
+  on this machine cannot start Kernel sessions, so the render path may be the one judged. Rulings:
+  (1) Kernel stays primary (D-40); a failed Kernel open or load costs 0 and must hand over to render
+  without losing time (no retry loop on a dead Kernel; remember for the process that Kernel is
+  unusable, re-probing at most once a minute).
+  (2) Searches are pages not read: on both paths, stop enumeration at the first search that yields no
+  new eligible URL (D-42), and never make more than 4 searches beyond the domain search on the render
+  path. Report the search count per build.
+  (3) Research order on the render path is decided by measurement between two generic plans:
+  **A** research always, reserved first (D-43 as written); **B** read the eligible pages first in D-45
+  priority, then run research only if 25 units remain, and then read its cited pages with what is left.
+  The implementer measures both on the brief §4 workload with the Kernel variables unset and reports
+  correct fields per field name and units. The plan with more correct fields wins; on a tie, fewer
+  units. The Kernel path keeps A. Reason: both are generic; the cap makes it a trade between pages
+  beyond the 15th and research-only pages, which only a measurement can settle.
+  (4) The reviewer measures the §4 workload on the render path as the primary figure and the Kernel path
+  as the secondary figure, because the harness mock here runs without Kernel sessions.
