@@ -345,6 +345,8 @@ def q50(r: Res, out):
                     if not any(c["excerpt"] in " ".join(t.split()) or c["excerpt"] in t
                                for t in served.get((c["provider"], c["url"]), [])):
                         why.append(f"excerpt not in stage-1 served text for {c['url']}")
+                if fd["status"] != "known":
+                    why.append(f"imported v1 field status {fd['status']} (D-57: known or unknown)")
                 if fd["value"] != of["value"]:
                     why.append(f"value {fd['value']!r} != stage-1 {of['value']!r}")
             elif of is not None:
