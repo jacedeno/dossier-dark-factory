@@ -132,3 +132,9 @@ def test_header():
 def test_supports_type():
     assert supports("Acme Robotics was founded in 2014.", "founded_year", 2014, D)
     assert not supports("Acme Robotics was founded in 2014.", "founded_year", "2014", D)
+
+
+def test_ruling_d26_non_whole_amounts():
+    # D-26: a non-whole amount is not a value and does not block support
+    assert sv("Acme Robotics raised $12M at $0.5 per share.", "funding_total") == 12000000
+    assert sv("Acme Robotics raised $0.5 in funding.", "funding_total") is None

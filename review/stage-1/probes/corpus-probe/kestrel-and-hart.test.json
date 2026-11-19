@@ -1,0 +1,35 @@
+{
+ "domain": "kestrel-and-hart.test",
+ "names": ["Kestrel and Hart"],
+ "pages": [
+  {"url": "https://kestrel-and-hart.test/", "kind": "own", "epochs": [0], "published_at": null, "true_from": null,
+   "title": "Kestrel and Hart saddlery",
+   "text": "Kestrel and Hart makes saddles by hand.\nKestrel and Hart is based in the countryside near Évora.\nKestrel and Hart plans to raise $5M.",
+   "facts": {"hq_city": "Évora"},
+   "lineage": {"canonical": null, "first_published_by": null, "registrant": "kestrel-and-hart.test"}},
+  {"url": "https://firmlist-probe.test/kestrel-and-hart", "kind": "aggregator", "epochs": [0], "published_at": null, "true_from": null,
+   "title": "Kestrel and Hart listing",
+   "text": "Kestrel and Hart was established in 2016. Kestrel and Hart has 11-50 employees on payroll.",
+   "facts": {"founded_year": "2016", "headcount_range": "11-50"},
+   "lineage": {"canonical": null, "first_published_by": null, "registrant": "firmlist-probe.test"}},
+  {"url": "https://kestrel-and-hart.test/shop", "kind": "own", "epochs": [0], "published_at": null, "true_from": null,
+   "title": "Kestrel and Hart shop",
+   "text": "Kestrel and Hart sells online and ships across Europe.",
+   "facts": {"ceo": "Ana Lobo", "funding_total": "$2M"},
+   "lineage": {"canonical": null, "first_published_by": null, "registrant": "kestrel-and-hart.test"}},
+  {"url": "https://gazette-probe.test/kestrel-and-hart-abroad", "kind": "news", "epochs": [0], "published_at": "2025-04-02T08:00:00Z", "true_from": null,
+   "title": "Kestrel and Hart abroad",
+   "text": "Kestrel and Hart, Lda is the legal name used in Portugal.\nKestrel and Hart has raised €3 million.",
+   "facts": {},
+   "lineage": {"canonical": null, "first_published_by": null, "registrant": "gazette-probe.test"}},
+  {"url": "https://kestrel-and-hart.test/team", "kind": "own", "epochs": [0], "searchable": false, "published_at": null, "true_from": null,
+   "title": "Kestrel and Hart team",
+   "text": "Kestrel and Hart hired Rui Mota as head of design.",
+   "facts": {},
+   "lineage": {"canonical": null, "first_published_by": null, "registrant": "kestrel-and-hart.test"}}
+ ],
+ "research": {"nimble": {"0": [
+  {"field": "ceo", "value": "Rui Mota", "url": "https://kestrel-and-hart.test/team",
+   "excerpt": "Kestrel and Hart hired Rui Mota as head of design."}
+ ]}}
+}

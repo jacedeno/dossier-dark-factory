@@ -1,0 +1,68 @@
+#!/bin/sh
+# Reviewer test environment: mock web plus the delivered service, all seat-prefixed (D-23).
+#
+#   env.sh up <service-dir> [corpus-dir]   build both images, start the mock and the service
+#   env.sh svc <service-dir>               rebuild and restart only the service (fresh state)
+#   env.sh mock [corpus-dir]               restart only the mock (e.g. another corpus)
+#   env.sh down                            remove containers, network and images
+#
+# Host ports: service 28000, mock 28080 (reviewer range 28000-28999).
+set -eu
+P=dossier-dark-factory-reviewer
+NET=$P-net
+MOCK=$P-mock
+SVC=$P-svc
+MOCK_IMG=$P-mockweb
+SVC_IMG=$P-svc
+WEB=/home/geekendzone/repos/sf-buildathon-2026/challenges/dossier/web
+ADMIN=${MOCK_ADMIN_TOKEN:-reviewer-admin}
+SVC_PORT=28000
+MOCK_PORT=28080
+
+start_mock() {
+  corpus=${1:-$WEB/corpus/sample}
+  docker rm -f $MOCK >/dev/null 2>&1 || true
+  docker network inspect $NET >/dev/null 2>&1 || docker network create $NET >/dev/null
+  docker image inspect $MOCK_IMG >/dev/null 2>&1 || docker build -q -t $MOCK_IMG $WEB >/dev/null
+  docker run -d --name $MOCK --network $NET -e MOCK_ADMIN_TOKEN=$ADMIN \
+    -v "$corpus:/data/corpus:ro" -p 127.0.0.1:$MOCK_PORT:8080 $MOCK_IMG >/dev/null
+  i=0
+  until curl -fs http://127.0.0.1:$MOCK_PORT/_mock/health >/dev/null 2>&1; do
+    i=$((i+1)); [ $i -gt 60 ] && { echo "mock not healthy" >&2; exit 1; }; sleep 0.5
+  done
+  echo "mock up on :$MOCK_PORT (corpus $corpus)"
+}
+
+start_svc() {
+  src=$1
+  docker rm -f $SVC >/dev/null 2>&1 || true
+  docker build -q -t $SVC_IMG "$src" >/dev/null
+  t0=$(date +%s.%N)
+  docker run -d --name $SVC --network $NET --cpus 2 --memory 3g \
+    -p 127.0.0.1:$SVC_PORT:$SVC_PORT -e PORT=$SVC_PORT \
+    -e NIMBLE_API_KEY=local -e NIMBLE_BASE_URL=http://$MOCK:8080/nimble \
+    -e TAVILY_API_KEY=local -e TAVILY_BASE_URL=http://$MOCK:8080/tavily \
+    $SVC_IMG >/dev/null
+  i=0
+  until curl -fs http://127.0.0.1:$SVC_PORT/health >/dev/null 2>&1; do
+    i=$((i+1)); [ $i -gt 130 ] && { echo "service not healthy within 65 s" >&2; docker logs --tail 50 $SVC >&2; exit 1; }; sleep 0.5
+  done
+  t1=$(date +%s.%N)
+  echo "service up on :$SVC_PORT, healthy after $(echo "$t1 - $t0" | bc) s"
+}
+
+case ${1:-} in
+  up)   start_mock "${3:-}"; start_svc "$2" ;;
+  svc)  start_svc "$2" ;;
+  mock) start_mock "${2:-}" ;;
+  down)
+    docker rm -f $SVC $MOCK >/dev/null 2>&1 || true
+    for c in $(docker ps -aq --filter name=$P); do docker rm -f "$c" >/dev/null; done
+    docker network rm $NET >/dev/null 2>&1 || true
+    docker rmi -f $SVC_IMG $MOCK_IMG >/dev/null 2>&1 || true
+    docker ps -a --format '{{.Names}}' | grep "^$P" || true
+    docker network ls --format '{{.Name}}' | grep "^$P" || true
+    docker images --format '{{.Repository}}' | grep "^$P" || true
+    echo "down" ;;
+  *) echo "usage: env.sh up <service-dir> [corpus] | svc <service-dir> | mock [corpus] | down" >&2; exit 2 ;;
+esac

@@ -1,0 +1,37 @@
+{
+ "domain": "vellmore-optics.test",
+ "names": ["Vellmore Optics"],
+ "pages": [
+  {"url": "https://vellmore-optics.test/about", "kind": "own", "epochs": [0], "published_at": null, "true_from": null,
+   "title": "About Vellmore Optics",
+   "text": "Vellmore Optics designs lenses for survey drones.\nThe registered name of the business is Vellmore Optics S.p.A. and it trades worldwide. Vellmore Optics is headquartered in Bad Homburg.\nVellmore Optics was founded in 1998 by two engineers.",
+   "facts": {"hq_city": "Munich", "founded_year": "1996"},
+   "lineage": {"canonical": null, "first_published_by": null, "registrant": "vellmore-optics.test"}},
+  {"url": "https://news-probe.test/2025/vellmore-funding", "kind": "news", "epochs": [0], "published_at": "2025-10-01T10:00:00Z", "true_from": null,
+   "title": "Vellmore Optics closes a round",
+   "text": "Vellmore Optics has raised USD 4.5 million from angel investors.\nVellmore Optics could raise $20M next year.\nAn analyst said Vellmore Optics employs 75 people and 3 contractors.",
+   "facts": {"funding_total": "USD 4.5 million"},
+   "lineage": {"canonical": null, "first_published_by": null, "registrant": "news-probe.test"}},
+  {"url": "https://people-probe.test/vellmore-optics", "kind": "aggregator", "epochs": [0], "published_at": null, "true_from": null,
+   "title": "Vellmore Optics people",
+   "text": "Chief Executive Ottilie Brandvold runs Vellmore Optics from its main office.\nThe former CEO of Vellmore Optics, Hans Eckert, retired.",
+   "facts": {"ceo": "Ottilie Brandvold"},
+   "lineage": {"canonical": null, "first_published_by": null, "registrant": "people-probe.test"}},
+  {"url": "https://register-probe.test/entity/551", "kind": "filing", "epochs": [0], "searchable": false, "published_at": null, "true_from": null,
+   "title": "Register entry 551",
+   "text": "Entry 551 is kept by the register.\nVellmore Optics employs 230 staff according to its filing.",
+   "facts": {"headcount_range": "230"},
+   "lineage": {"canonical": null, "first_published_by": null, "registrant": "register-probe.test"}},
+  {"url": "https://vellmore-optics.test/products", "kind": "own", "epochs": [0], "published_at": null, "true_from": null,
+   "title": "Vellmore Optics products",
+   "text": "Vellmore Optics sells three lens families.\nEach Vellmore Optics lens ships with a calibration sheet.",
+   "facts": {},
+   "lineage": {"canonical": null, "first_published_by": null, "registrant": "vellmore-optics.test"}}
+ ],
+ "research": {"nimble": {"0": [
+  {"field": "headcount_range", "value": "201-500", "url": "https://register-probe.test/entity/551",
+   "excerpt": "Vellmore Optics employs 230 staff according to its filing."},
+  {"field": "funding_total", "value": 20000000, "url": "https://news-probe.test/2025/vellmore-funding",
+   "excerpt": "Vellmore Optics could raise $20M next year."}
+ ]}}
+}
