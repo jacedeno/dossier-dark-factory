@@ -235,6 +235,39 @@ def q13(r: Res, out):
     r.check("Q-13 build ends within 10 s under a 2 s delay", wall <= 10.5, round(wall, 2))
 
 
+# ---------------------------------------------------------------- Q-15 dead Kernel (D-58 (1))
+
+def q15(r: Res, out):
+    """Kernel vars set, every Kernel open fails: builds hand over to render without losing time,
+    and the process does not re-probe Kernel more than once a minute."""
+    svc, mock = Svc(), Mock()
+    mock.reset(0)
+    svc.reset()
+    t = svc.login()
+    mock.fault("kernel", ["session"], "error")
+    corpus = load_corpus(SAMPLE)
+    doms = sorted(corpus)[:4]
+    walls = []
+    for d in doms:
+        t0 = time.monotonic()
+        svc.create(t, d)
+        dd, _ = svc.wait(t, d)
+        walls.append(round(time.monotonic() - t0, 2))
+        r.check(f"Q-15 {d} ready with Kernel dead", dd["state"] == "ready", dd["state"])
+    log = mock.log()
+    opens = [c for c in log if c["provider"] == "kernel" and c["method"] == "session"]
+    sc_bad = {}
+    for d in doms:
+        dd = svc.req("GET", f"/dossiers/{d}", token=t).json()
+        sc = score_dossier(dd, d, expected(corpus, d, 0), browser_index(log))
+        sc_bad.update({f"{d}.{f}": v["why"] for f, v in sc.items() if not v["correct"]})
+    r.check("Q-15 fields correct via render fallback", not sc_bad, sc_bad)
+    r.check("Q-15 Kernel opens over 4 builds (<= 2 expected: first probe + at most one re-probe/min)",
+            len(opens) <= 2, {"opens": len(opens), "walls": walls})
+    r.check("Q-15 builds not slowed (each <= 10 s)", max(walls) <= 10, walls)
+    mock.fault("kernel", ["session"], "none")
+
+
 # ---------------------------------------------------------------- Q-14 failed build keeps candidates
 
 def q14(r: Res, out):
@@ -384,7 +417,7 @@ def q50(r: Res, out):
 
 
 PROBES = {"corpus": q_corpus, "Q-06": q06, "Q-08": q08, "Q-10": q10, "Q-12": q12, "Q-13": q13,
-          "Q-14": q14, "Q-31": q31, "Q-50": q50}
+          "Q-14": q14, "Q-15": q15, "Q-31": q31, "Q-50": q50}
 
 
 def main():
