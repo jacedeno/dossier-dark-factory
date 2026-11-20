@@ -136,12 +136,16 @@ def k04(r: Res, out):
     st, f0 = get(svc, token, "/changes?limit=200")
     epoch(mock, 2)
     clock(svc, T(2))
-    mock.fault("nimble", ["extract"], "delay", 6)
+    # every build searches: delay the searches (and research, extracts, session opens) so the build
+    # is still running when the kill comes, on either path
+    mock.fault("nimble", ["search", "research", "extract"], "delay", 6)
     mock.fault("kernel", ["session"], "delay", 6)
     svc.req("POST", f"/dossiers/{d}/refresh", token=token, key=k())
     time.sleep(2.0)
+    st, mid = get(svc, token, f"/dossiers/{d}")
+    r.check("K-04 build still running at the kill", mid.get("state") == "building", mid.get("state"))
     kill()
-    mock.fault("nimble", ["extract"], "none")
+    mock.fault("nimble", ["search", "research", "extract"], "none")
     mock.fault("kernel", ["session"], "none")
     start()
     st, g1 = get(svc, token, f"/dossiers/{d}")
