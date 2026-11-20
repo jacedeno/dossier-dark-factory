@@ -7,6 +7,11 @@
     legal_name: "Legal name", hq_city: "Headquarters", ceo: "Chief executive",
     founded_year: "Founded", headcount_range: "Headcount", funding_total: "Total funding",
   };
+  const TITLES = ["cfo", "coo", "cto"];
+  const TITLE_LABELS = { cfo: "Chief Financial Officer", coo: "Chief Operating Officer", cto: "Chief Technology Officer" };
+  const HISTORY_FIELDS = [...FIELDS, "executives"];
+  const HISTORY_LABELS = { ...FIELD_LABELS, executives: "Executives" };
+  const ENTRY_LABELS = { initial: "Initial", change: "Change", correction: "Correction" };
   const STATUS_LABELS = { known: "Known", unknown: "Unknown", contested: "Contested" };
   const STATE_HINTS = {
     building: "Research in progress. This page updates by itself.",
@@ -115,6 +120,21 @@
   function formatDate(iso) {
     const moment = new Date(iso);
     return Number.isNaN(moment.getTime()) ? iso : DATE.format(moment);
+  }
+
+  // "True from 1 Sept 2025 · Learned 1 Mar 2026, 09:00 UTC", or nothing for a field with no value.
+  function timesLine(data) {
+    if (data.value === null || data.value === undefined) return null;
+    return h("p", { class: "times" },
+      h("span", {}, "True from ", data.true_from ? formatDate(data.true_from) : h("span", { class: "muted" }, "no date given")),
+      h("span", { class: "dot", "aria-hidden": "true" }, " · "),
+      h("span", {}, "Learned ", data.learned_at ? formatMoment(data.learned_at) : h("span", { class: "muted" }, "unknown")));
+  }
+
+  function formatHistoryValue(field, value) {
+    if (value === null || value === undefined) return "No value";
+    if (field === "executives") return value.map((m) => `${TITLE_LABELS[m.title] || m.title}: ${m.name}`).join("; ");
+    return formatValue(field, value);
   }
 
   function formatUnits(units) { return `${COUNT.format(units)} ${units === 1 ? "unit" : "units"}`; }
@@ -403,6 +423,7 @@
         ? h("p", { class: "field-value", testid: `field-value-${field}`, "data-value": dataValue(data.value),
           title: field === "funding_total" ? `${data.value} US dollars` : null }, formatValue(field, data.value))
         : h("p", { class: "field-value field-value-empty" }, "Not known"),
+      timesLine(data),
       contested ? h("p", { class: "contested-marker", testid: `field-contested-${field}` },
         `Sources disagree: ${distinct} different values. `,
         h("a", { href: `/dossiers/${domain}/evidence#evidence-${field}` }, "Compare the evidence")) : null,
@@ -411,6 +432,61 @@
           data.citations.map((c, i) => citationItem(field, c, i)))
         : h("div", { class: "citations citations-empty", testid: `field-citations-${field}` },
           h("p", { class: "muted" }, "No page we read states this.")));
+  }
+
+  function plainCitation(citation) {
+    return h("li", { class: "citation", "data-provider": citation.provider },
+      h("blockquote", { class: "excerpt" }, `“${citation.excerpt}”`),
+      h("p", { class: "source" },
+        h("a", { href: citation.url, rel: "noopener noreferrer", target: "_blank" }, sourceLabel(citation.url)),
+        h("span", { class: "muted" }, ` · served by ${PROVIDER_LABELS[citation.provider] || citation.provider}`)));
+  }
+
+  // Executives: a labelled list, one entry per title with a selected person (no stage-2 testids, D-74).
+  function executivesCard(data) {
+    const byTitle = new Map((data.value || []).map((m) => [m.title, m.name]));
+    const members = TITLES.filter((t) => byTitle.has(t));
+    const citationsOf = (title) => (data.candidates || [])
+      .filter((c) => c.title === title && c.value === byTitle.get(title))
+      .map((c) => ({ url: c.url, excerpt: c.excerpt, provider: c.provider }));
+    return h("article", { class: `field field-wide field-${data.status}`, "data-field": "executives", "data-status": data.status,
+      "aria-labelledby": "executives-heading" },
+    h("header", { class: "field-head" },
+      h("h3", { class: "field-label", id: "executives-heading" }, "Executives"),
+      statusPill(data.status)),
+    members.length ? h("dl", { class: "executives" }, members.map((title) => h("div", { class: "executive" },
+      h("dt", {}, TITLE_LABELS[title]),
+      h("dd", {},
+        h("p", { class: "executive-name" }, byTitle.get(title)),
+        h("ul", { class: "citations", "aria-label": `Sources for ${TITLE_LABELS[title]}` },
+          citationsOf(title).map(plainCitation))))))
+      : h("p", { class: "field-value field-value-empty" }, "No executive known"),
+    data.status === "contested" ? h("p", { class: "contested-marker" },
+      "Sources name different people for a title. ", h("a", { href: "#executives-evidence" }, "See all candidates")) : null,
+    timesLine(data),
+    (data.candidates || []).length ? h("details", { class: "exec-evidence", id: "executives-evidence" },
+      h("summary", {}, `All ${data.candidates.length} ${data.candidates.length === 1 ? "candidate" : "candidates"}`),
+      h("ul", { class: "exec-candidates" }, data.candidates.map((c) => h("li", { class: c.selected ? "selected" : null },
+        h("strong", {}, `${TITLE_LABELS[c.title] || c.title}: ${c.value}`), c.selected ? " (selected)" : "",
+        h("span", { class: "muted" }, ` — ${sourceLabel(c.url)}, ${c.kind ? KIND_LABELS[c.kind] || c.kind : "no kind"}`))))) : null);
+  }
+
+  function historySection(history) {
+    return h("section", { class: "card history", "aria-labelledby": "history-heading" },
+      h("h2", { id: "history-heading" }, "History"),
+      h("p", { class: "lede" }, "Every change to a selected value, oldest first. A correction replaces a value with one the sources say held from the same date or earlier."),
+      h("div", { class: "history-fields" }, HISTORY_FIELDS.map((field) => {
+        const entries = history.fields[field] || [];
+        return h("section", { class: "history-field", "aria-labelledby": `history-${field}` },
+          h("h3", { id: `history-${field}` }, HISTORY_LABELS[field]),
+          entries.length ? h("ol", { class: "history-entries" }, entries.map((e) => h("li", { class: `entry entry-${e.type}` },
+            h("span", { class: `pill pill-entry-${e.type}` }, ENTRY_LABELS[e.type] || e.type),
+            h("span", { class: "entry-value" }, formatHistoryValue(field, e.value)),
+            h("span", { class: "entry-times muted" },
+              e.true_from ? `true from ${formatDate(e.true_from)}` : "no true-from date",
+              ` · learned ${formatMoment(e.learned_at)}`))))
+            : h("p", { class: "muted" }, "No value yet."));
+      })));
   }
 
   function dossierScreen(domain) {
@@ -433,7 +509,7 @@
       pollTimer = setTimeout(read, POLL_MS);
     }
 
-    function show(dossier) {
+    function show(dossier, history) {
       lastState = dossier.state;
       replace(header,
         h("div", { class: "title-row" },
@@ -447,7 +523,9 @@
             `${formatUnits(dossier.spent_units)} spent`)));
       const banner = h("p", { class: `banner banner-${dossier.state}`, role: "status" }, STATE_HINTS[dossier.state]);
       replace(body, dossier.state === "ready" ? null : banner,
-        h("div", { class: "fields" }, FIELDS.map((f) => fieldCard(dossier.domain, f, dossier.fields[f]))));
+        h("div", { class: "fields" }, FIELDS.map((f) => fieldCard(dossier.domain, f, dossier.fields[f])),
+          dossier.fields.executives ? executivesCard(dossier.fields.executives) : null),
+        history ? historySection(history) : null);
       refreshButton.disabled = false;
     }
 
@@ -464,10 +542,10 @@
       clearTimeout(pollTimer);
       if (!domain) { notFound(); return; }
       const seq = reads.issue();
-      const answer = await api("GET", `/dossiers/${domain}`);
+      const [answer, history] = await Promise.all([api("GET", `/dossiers/${domain}`), api("GET", `/dossiers/${domain}/history`)]);
       if (!reads.accept(seq)) return;
       if (answer.outcome === "ok") {
-        show(answer.data);
+        show(answer.data, history.outcome === "ok" ? history.data : null);
         if (answer.data.state === "building") schedulePoll();
       } else if (answer.status === 404) {
         notFound();
@@ -528,7 +606,9 @@
       h("div", {}, h("dt", {}, "Page kind"), h("dd", {}, candidate.kind ? KIND_LABELS[candidate.kind] || candidate.kind : "Imported (no kind)")),
       h("div", {}, h("dt", {}, "Published"), h("dd", {}, candidate.published_at ? formatDate(candidate.published_at) : "No publication date")),
       h("div", {}, h("dt", {}, "Served by"), h("dd", {}, PROVIDER_LABELS[candidate.provider] || candidate.provider)),
-      h("div", {}, h("dt", {}, "Retrieved"), h("dd", {}, candidate.retrieved_at ? formatMoment(candidate.retrieved_at) : "Unknown"))));
+      h("div", {}, h("dt", {}, "Retrieved"), h("dd", {}, candidate.retrieved_at ? formatMoment(candidate.retrieved_at) : "Unknown")),
+      h("div", {}, h("dt", {}, "True from"), h("dd", {}, candidate.true_from ? formatDate(candidate.true_from) : "No date given")),
+      h("div", {}, h("dt", {}, "Learned"), h("dd", {}, candidate.learned_at ? formatMoment(candidate.learned_at) : "Unknown"))));
   }
 
   function evidenceScreen(domain) {

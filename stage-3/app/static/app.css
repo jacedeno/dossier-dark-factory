@@ -214,6 +214,37 @@ input:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; bord
 .excerpt { margin: 0; font-family: var(--serif); font-size: 1rem; color: #2c333b; }
 .source { margin: .2rem 0 0; font-size: .875rem; }
 
+.times { margin: 0 0 .6rem; font-size: .875rem; color: var(--muted); }
+.times > span:not(.dot) { white-space: nowrap; }
+
+/* --- executives --- */
+
+.field-wide { grid-column: 1 / -1; }
+.executives { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: .75rem 1.25rem; margin: .5rem 0 .75rem; }
+.executive dt { font-size: .85rem; font-weight: 700; color: var(--muted); }
+.executive dd { margin: 0; }
+.executive-name { font-family: var(--serif); font-size: 1.35rem; font-weight: 700; margin: .1rem 0 .4rem; }
+.exec-evidence { margin-top: .25rem; font-size: .92rem; }
+.exec-evidence summary { cursor: pointer; color: var(--accent); font-weight: 600; min-height: 2rem; display: list-item; }
+.exec-candidates { margin: .5rem 0 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: .3rem; }
+.exec-candidates .selected strong { color: var(--accent); }
+
+/* --- history --- */
+
+.history { margin-top: 1rem; }
+.history-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 22rem), 1fr)); gap: 1rem 1.5rem; }
+.history-field h3 { font-size: .9rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); margin-bottom: .4rem; }
+.history-field p { margin: 0; font-size: .92rem; }
+.history-entries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: .5rem; }
+.entry { display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .5rem; border-left: 3px solid var(--line); padding-left: .6rem; }
+.entry-correction { border-left-color: var(--contested); }
+.entry-change { border-left-color: var(--accent); }
+.entry-value { font-weight: 700; }
+.entry-times { flex-basis: 100%; font-size: .85rem; }
+.pill-entry-initial { background: var(--unknown-soft); color: var(--unknown); }
+.pill-entry-change { background: var(--accent-soft); color: var(--accent); }
+.pill-entry-correction { background: var(--contested-soft); color: var(--contested); }
+
 /* --- evidence --- */
 
 .evidence-field .field-head { justify-content: flex-start; margin-bottom: .75rem; }
