@@ -282,8 +282,8 @@ def claim_candidate(field: str, raw_value: Any, url: str, excerpt: str, domain: 
                     retrieved_at: str) -> Candidate | None:
     """A research claim whose cited page was not read: a candidate when its excerpt alone supports the claim (D-39).
 
-    It has no header to read, so its kind comes from its URL's host and it has no publication time and no
-    ``true_from`` (D-61).
+    It has no header to read, so its kind comes from its URL's host, it has no publication time and no
+    ``true_from`` (D-61), and its origin is the host of its URL (D-82).
     """
     value = claimed_value(field, raw_value)
     excerpt = excerpt.strip()
@@ -291,4 +291,5 @@ def claim_candidate(field: str, raw_value: Any, url: str, excerpt: str, domain: 
         return None
     if supported_values(excerpt, domain).get(field) != value:
         return None
-    return Candidate(field, value, url, excerpt, "nimble", fallback_kind(url, domain), None, retrieved_at)
+    return Candidate(field, value, url, excerpt, "nimble", fallback_kind(url, domain), None, retrieved_at,
+                     origin=url_host(url))

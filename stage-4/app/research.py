@@ -39,7 +39,7 @@ import asyncio
 import logging
 import os
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Awaitable, Callable, TypeVar
 from urllib.parse import urlparse, urlsplit
 
@@ -47,10 +47,12 @@ from web_router import AsyncWebRouter, ExtractFailedError, ProviderError, WebRou
 
 from app.browsers import KernelPages, KernelUnavailable, kernel_configured
 from app.builds import BuildOutcome
-from app.candidates import Candidate, claim_candidate, page_candidates
+from app.candidates import claim_candidate, page_candidates
 from app.domains import normalise_host
+from app.lineage import resolve_origin, url_key
 from app.pages import page_meta
-from app.support import FIELDS, STATEMENT_PHRASES, TITLE_PHRASES, TITLES, company_name, names_company
+from app.support import (FIELDS, INVESTOR_PHRASES, STATEMENT_PHRASES, TITLE_PHRASES, TITLES, company_name,
+                         names_company, split_page)
 from app.timeline import PageVersion
 
 log = logging.getLogger("dossier.research")
@@ -61,6 +63,7 @@ LIVE_HOST = "sdk.nimbleway.com"
 BUDGET_UNITS = 80
 COST_SEARCH_LITE = 1
 COST_RENDER = 3
+COST_EXTRACT = 1  # a plain Nimble extract: the served text, header included, for an original's lineage
 COST_KERNEL_PAGE = 1
 COST_RESEARCH = 25
 MAX_RESULTS = 10
@@ -109,6 +112,11 @@ def executive_queries(prefix: str) -> list[str]:
     return [f"{prefix} {' '.join(phrase for title in TITLES for phrase in TITLE_PHRASES[title])}"]
 
 
+def investor_queries(prefix: str) -> list[str]:
+    """The investors' search (D-88): one query with the field's statement phrases."""
+    return [f"{prefix} {' '.join(INVESTOR_PHRASES)}"]
+
+
 class WebResearcher:
     """Researches companies through Nimble (and Kernel sessions when configured), called through WebRouter."""
 
@@ -155,7 +163,6 @@ class _Build:
                                                                                           MOCK_MIN_WINDOW)
         self.reserved = 0
         self.succeeded = False
-        self.candidates: list[Candidate] = []
         self.kernel_path = kernel is not None and kernel.available()
         self.searches = 0
         self.seen: set[str] = set()  # every URL queued for reading
@@ -163,6 +170,10 @@ class _Build:
         self.read: set[str] = set()  # every URL read (or tried) in browser text
         self.read_ok: set[str] = set()  # every URL whose browser text was obtained
         self.versions: dict[str, PageVersion] = {}  # what was gathered from each URL, in reading order
+        self.texts: dict[object, str] = {}  # served text obtained in this build, by URL key (D-80)
+        self.originals: dict[object, asyncio.Future[str | None]] = {}  # each original obtained once (D-82)
+        self.origins: dict[str, str] = {}  # the origin of every page read that gave candidates
+        self.original_fetches = 0
         self.cited: list[tuple[str, Any, str, str]] = []  # research claims: (field, value, url, excerpt)
         self.names: set[str] = set()
         # 429 waits do not count toward the allowance: (waits in progress, when they began, total waited)
@@ -187,18 +198,20 @@ class _Build:
             if not research.done():
                 research.cancel()
         self.add_claims()
-        log.info("build of %s: %d searches, %d units reserved, %s path", self.domain, self.searches,
-                 self.reserved, "kernel" if self.kernel_path else "render")
+        log.info("build of %s: %d searches, %d originals fetched, %d units reserved, %s path", self.domain,
+                 self.searches, self.original_fetches, self.reserved, "kernel" if self.kernel_path else "render")
         return BuildOutcome(succeeded=self.succeeded, versions=list(self.versions.values()))
 
     async def search_all(self) -> bool:
-        """Kernel path (D-59): the domain, the name and the domain with each field's phrases.
+        """Kernel path (D-59, D-88): the domain, the name, and the domain with each field's phrases, every
+        executive title's phrases and the investors' phrases.
 
         Returns whether the name search found pages the domain searches did not, which calls for the
         name with each field's phrases as well.
         """
         domain_urls, name_urls = await self.search_each([self.domain, self.name])
-        for urls in await self.search_each([*field_queries(self.domain), *executive_queries(self.domain)]):
+        for urls in await self.search_each([*field_queries(self.domain), *executive_queries(self.domain),
+                                            *investor_queries(self.domain)]):
             domain_urls |= urls
         return bool(name_urls - domain_urls)
 
@@ -245,21 +258,69 @@ class _Build:
         return any(name in title_and_snippet for name in self.names)
 
     async def read_pending(self) -> None:
-        """Read every queued page not read yet, research-cited and company pages first, as the budget allows."""
+        """Read every queued page not read yet, research-cited and company pages first, as the budget allows;
+        then resolve the origin of every page that gave candidates."""
         pending = sorted((r for r in self.to_read if r.url not in self.read), key=lambda r: (r.priority, r.order))
-        for result in pending:
+        await self.read_results(pending)
+        await self.resolve_origins()
+
+    async def read_results(self, results: list[_Result]) -> None:
+        for result in results:
             self.read.add(result.url)
-        texts = await asyncio.gather(*(self.read_page(r.url) for r in pending))
-        for result, served in zip(pending, texts):
+        texts = await asyncio.gather(*(self.read_page(r.url) for r in results))
+        for result, served in zip(results, texts):
             if served is None:
                 continue
             provider, text = served
             self.read_ok.add(result.url)
+            self.texts[url_key(result.url)] = text
             found = page_candidates(result.url, text, self.domain, provider, self.retrieved_at)
             true_from = page_meta(text, result.url, self.domain).true_from
             self.versions[result.url] = PageVersion(result.url, true_from, tuple(found))
-            self.candidates.extend(found)
             self.names.update(c.value for c in found if c.field == "legal_name" and isinstance(c.value, str))
+
+    async def resolve_origins(self) -> None:
+        """Give every candidate of every page read its page's origin (D-82), obtaining originals as needed.
+
+        Reading a queued page as an original can add pages with candidates, so this repeats until none is
+        left without an origin.
+        """
+        while True:
+            todo = [url for url, version in self.versions.items()
+                    if url in self.read_ok and url not in self.origins and version.candidates]
+            if not todo:
+                return
+            found = await asyncio.gather(*(resolve_origin(url, split_page(self.texts[url_key(url)])[0], self.domain,
+                                                          self.original) for url in todo))
+            for url, origin in zip(todo, found):
+                self.origins[url] = origin
+                version = self.versions[url]
+                self.versions[url] = replace(version, candidates=tuple(replace(c, origin=origin)
+                                                                       for c in version.candidates))
+
+    async def original(self, url: str) -> str | None:
+        """The served text of an original, obtained at most once per build (D-82, D-83)."""
+        key = url_key(url)
+        if key not in self.originals:
+            self.originals[key] = asyncio.ensure_future(self._obtain_original(url, key))
+        return await self.originals[key]
+
+    async def _obtain_original(self, url: str, key: object) -> str | None:
+        """A page already read in this build is its own original; a queued page not yet read is read now in
+        browser text (no URL is read twice, D-73); any other URL by a plain extract, 1 unit (D-83)."""
+        if key in self.texts:
+            return self.texts[key]
+        queued = next((r for r in self.to_read if url_key(r.url) == key), None)
+        if queued is not None:
+            if queued.url not in self.read:
+                await self.read_results([queued])
+            return self.texts.get(key)
+        self.original_fetches += 1
+        response = await self.call(COST_EXTRACT, lambda: self.router.extract([url], data_apis=False), retry_lost=True)
+        text = response.documents[0].content if response is not None and response.documents else None
+        if text:
+            self.texts[key] = text
+        return text or None
 
     def add_claims(self) -> None:
         """Research claims whose cited page was not read in browser text become candidates when they hold alone;
@@ -270,7 +331,6 @@ class _Build:
             found = claim_candidate(field, raw_value, url, excerpt, self.domain, self.retrieved_at)
             if found is None:
                 continue
-            self.candidates.append(found)
             gathered = self.versions.get(url)
             if gathered is None or found not in gathered.candidates:
                 self.versions[url] = PageVersion(url, None, (*(gathered.candidates if gathered else ()), found))

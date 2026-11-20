@@ -90,8 +90,8 @@ class FakeRouter:
         return SearchResponse(self.results.get(query, []))
 
     async def extract(self, urls, provider_options=None, **_):
-        assert provider_options == {"render": True}  # only rendered extracts give browser text
-        self.calls.append(("render", urls[0]))
+        assert provider_options in ({"render": True}, None)  # rendered: browser text; plain: an original
+        self.calls.append(("render" if provider_options else "extract", urls[0]))
         self._fail("extract")
         if urls[0] not in self.pages:
             raise ExtractFailedError("nimble", "no page", [])
@@ -138,6 +138,7 @@ def searches(calls):
 ALL_QUERIES = [DOMAIN, "acme robotics", *research.field_queries(DOMAIN), *research.executive_queries(DOMAIN),
                *research.field_queries("acme robotics")]
 FIRST_TWO = ALL_QUERIES[:2]
+KERNEL_QUERIES = [*ALL_QUERIES[:9], *research.investor_queries(DOMAIN), *ALL_QUERIES[9:]]
 
 
 def each_query_finds_a_new_page():
@@ -175,13 +176,13 @@ def test_render_path_makes_at_most_four_searches_beyond_the_domain_search():
 def test_kernel_path_makes_every_field_search_and_name_field_searches_when_the_name_finds_more():
     router = FakeRouter(results=each_query_finds_a_new_page())
     _, _, calls = run(router, kernel=FakeKernel(router))
-    assert searches(calls) == ALL_QUERIES
+    assert searches(calls) == KERNEL_QUERIES
 
 
 def test_kernel_path_does_not_stop_at_an_empty_search_and_skips_name_fields_when_the_name_finds_nothing_more():
     router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme.")], "acme robotics": [Result(OWN, "Acme.")]})
     _, _, calls = run(router, kernel=FakeKernel(router))
-    assert searches(calls) == ALL_QUERIES[:9]
+    assert searches(calls) == KERNEL_QUERIES[:10]
 
 
 def test_snippets_are_never_excerpts():
@@ -220,7 +221,7 @@ def test_kernel_reads_pages_for_one_unit_and_falls_back_to_render():
     outcome, spent, calls = run(router, kernel=FakeKernel(router))
     assert ("load", OWN) in calls and not any(kind == "render" for kind, _ in calls)
     assert fields_of(outcome)["founded_year"]["candidates"][0]["provider"] == "kernel"
-    assert spent == 9 + 25 + 1  # Kernel path: nine searches; the URL with no page cost nothing in a session
+    assert spent == 10 + 25 + 1  # Kernel path: ten searches; the URL with no page cost nothing in a session
 
     router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme.")]}, pages={OWN: page})
     outcome, spent, calls = run(router, kernel=FakeKernel(router, down=True))
@@ -373,3 +374,78 @@ def test_fallback_claims_form_a_version_with_no_true_from_and_never_executives()
 
 def test_research_run_asks_for_the_six_fields_only():
     assert set(research.research_schema()["properties"]) == set(FIELDS)
+
+
+# --- origins (stage-4.md "Origins"; D-82, D-83) -------------------------------------------------------------
+
+COPY = "https://daily.test/acme"
+WIRE = "https://wire.test/acme"
+
+
+def origins_of(outcome, field="founded_year"):
+    return [c["origin"] for c in fields_of(outcome)[field]["candidates"]]
+
+
+def copy_page(*lines):
+    return "\n".join(["Kind: news", "Registrant: daily.test", *lines, "", "Acme Robotics was founded in 2014."])
+
+
+def test_an_original_not_read_is_obtained_by_one_plain_extract():
+    router = FakeRouter(results={DOMAIN: [Result(COPY, "Acme Robotics news.")]},
+                        pages={COPY: copy_page(f"Canonical: {WIRE}"), WIRE: "Kind: news\nRegistrant: wire.test\n\nOther."})
+    outcome, spent, calls = run(router)
+    assert origins_of(outcome) == ["wire.test"]
+    assert calls.count(("extract", WIRE)) == 1 and ("render", WIRE) not in calls
+    assert spent == len(FIRST_TWO) + 25 + 3 + 1
+
+
+def test_an_original_read_in_this_build_needs_no_call():
+    wire = "Kind: news\nRegistrant: wire.test\n\nAcme Robotics was founded in 2014."
+    router = FakeRouter(results={DOMAIN: [Result(COPY, "Acme Robotics news."), Result(WIRE, "Acme Robotics news.")]},
+                        pages={COPY: copy_page(f"Canonical: {WIRE}#top"), WIRE: wire})
+    outcome, _, calls = run(router)
+    assert origins_of(outcome) == ["wire.test", "wire.test"]  # one source, two URLs
+    assert not any(kind == "extract" for kind, _ in calls)
+    assert fields_of(outcome)["founded_year"]["corroborated"] is False
+
+
+def test_first_published_by_needs_no_original_and_unserved_original_is_its_host():
+    router = FakeRouter(results={DOMAIN: [Result(COPY, "Acme Robotics news.")]},
+                        pages={COPY: copy_page(f"Canonical: {WIRE}", "First-Published-By: agency.test")})
+    outcome, _, calls = run(router)
+    assert origins_of(outcome) == ["agency.test"] and not any(kind == "extract" for kind, _ in calls)
+
+    router = FakeRouter(results={DOMAIN: [Result(COPY, "Acme Robotics news.")]},
+                        pages={COPY: copy_page("Canonical: https://www.gone.test/x")})
+    outcome, _, calls = run(router)
+    assert origins_of(outcome) == ["gone.test"] and ("extract", "https://www.gone.test/x") in calls
+
+
+def test_two_copies_of_one_original_fetch_it_once():
+    other = "https://other.test/acme"
+    router = FakeRouter(results={DOMAIN: [Result(COPY, "Acme Robotics news."), Result(other, "Acme Robotics news.")]},
+                        pages={COPY: copy_page(f"Canonical: {WIRE}"), other: copy_page(f"Canonical: {WIRE}"),
+                               WIRE: "Registrant: wire.test\n\nOther."})
+    outcome, _, calls = run(router)
+    assert origins_of(outcome) == ["wire.test", "wire.test"]
+    assert calls.count(("extract", WIRE)) == 1
+
+
+def test_pages_without_candidates_and_claim_fallbacks_fetch_no_original():
+    router = FakeRouter(
+        results={DOMAIN: [Result(COPY, "Acme Robotics news.")]},
+        pages={COPY: "Registrant: daily.test\nCanonical: https://wire.test/x\n\nNothing about the company."},
+        research_response=ResearchResponse({"founded_year": 2014}, [
+            Citation("https://www.cited.test/p", "Acme Robotics was founded in 2014.", "$.founded_year")]))
+    outcome, _, calls = run(router)
+    assert not any(kind == "extract" for kind, _ in calls)
+    assert origins_of(outcome) == ["cited.test"]
+
+
+def test_investor_candidates_carry_origins():
+    page = "Kind: filing\nRegistrant: registry.test\n\nAcme Robotics investors include Northwind Ventures."
+    router = FakeRouter(results={DOMAIN: [Result("https://registry.test/acme", "Acme Robotics filing.")]},
+                        pages={"https://registry.test/acme": page})
+    outcome, _, _ = run(router)
+    investors = fields_of(outcome)["investors"]
+    assert investors["value"] == ["Northwind Ventures"] and investors["origins"] == ["registry.test"]
