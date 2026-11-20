@@ -159,7 +159,6 @@ def searches(calls):
 ALL_QUERIES = [DOMAIN, "acme robotics", *research.field_queries(DOMAIN), *research.executive_queries(DOMAIN),
                *research.field_queries("acme robotics")]
 FIRST_TWO = ALL_QUERIES[:2]
-KERNEL_QUERIES = [*ALL_QUERIES[:9], *research.investor_queries(DOMAIN), *ALL_QUERIES[9:]]
 
 
 def each_query_finds_a_new_page():
@@ -197,13 +196,13 @@ def test_render_path_makes_at_most_four_searches_beyond_the_domain_search():
 def test_kernel_path_makes_every_field_search_and_name_field_searches_when_the_name_finds_more():
     router = FakeRouter(results=each_query_finds_a_new_page())
     _, _, calls = run(router, kernel=FakeKernel(router))
-    assert searches(calls) == KERNEL_QUERIES
+    assert searches(calls) == ALL_QUERIES
 
 
 def test_kernel_path_does_not_stop_at_an_empty_search_and_skips_name_fields_when_the_name_finds_nothing_more():
     router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme.")], "acme robotics": [Result(OWN, "Acme.")]})
     _, _, calls = run(router, kernel=FakeKernel(router))
-    assert searches(calls) == KERNEL_QUERIES[:10]
+    assert searches(calls) == ALL_QUERIES[:9]
 
 
 def test_snippets_are_never_excerpts():
@@ -242,7 +241,7 @@ def test_kernel_reads_pages_for_one_unit_and_falls_back_to_render():
     outcome, spent, calls = run(router, kernel=FakeKernel(router))
     assert ("load", OWN) in calls and not any(kind == "render" for kind, _ in calls)
     assert fields_of(outcome)["founded_year"]["candidates"][0]["provider"] == "kernel"
-    assert spent == 10 + 25 + 1  # Kernel path: ten searches; the URL with no page cost nothing in a session
+    assert spent == 9 + 25 + 1  # Kernel path: nine searches; the URL with no page cost nothing in a session
 
     router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme.")]}, pages={OWN: page})
     outcome, spent, calls = run(router, kernel=FakeKernel(router, down=True))

@@ -1,6 +1,7 @@
 """The research pipeline: provider calls through WebRouter, cost accounting and gathering
 (stage-1.md §8, §9; stage-2.md "Web access", "Rate limits", "Candidates"; stage-3.md "Executives";
-decisions D-40 to D-45, D-58, D-59, D-73).
+stage-4.md "Origins", "Batches", "Provider failure"; decisions D-40 to D-45, D-58, D-59, D-73, D-82, D-83, D-88,
+D-91, D-93, D-94).
 
 One build:
 
@@ -22,11 +23,17 @@ through Nimble's rendered extract (3 units a URL). Every page read becomes candi
 ``true_from`` and candidates, D-65); a research claim whose page could not be read becomes a candidate when
 its excerpt alone supports it, the claims from one such URL forming its version with no ``true_from``.
 
-Every call reserves its full table cost first and is not started when it would take the build above
-the budget; when the budget cannot cover every page, research-cited and company-host pages are read
-first, then the others in the order the searches returned them. A refused call (error status) costs
-nothing and is retried after 1.1 s, at most 3 times; a call that times out or loses its connection
-costs its units.
+After each read wave, every page that gave candidates gets its origin (D-82): rule 2 needs the page's
+original, which is used as is when this build read it, read in browser text now when it is queued, and
+otherwise obtained by one plain Nimble extract (1 unit, D-83); each original at most once per build.
+
+Every call reserves its full table cost first, durably, through the build's ledger (the build's 80 units
+and, in a batch, the batch's budget, D-91, D-94), and is not started when it does not fit; when the budget
+cannot cover every page, research-cited and company-host pages are read first, then the others in the
+order the searches returned them. A refused call (error status) costs nothing and is retried after 1.1 s,
+at most 3 times; a call that times out or loses its connection costs its units. Refused after its
+retries, a Nimble search goes once through Tavily (lite, 8 units) when Tavily is configured, a rendered
+extract goes to Kernel when a session can be had, and a research run is done without (D-93).
 
 A build has a time allowance: against the mock it ends about 9 s after it started, not counting the
 time it spends waiting to retry a 429 (stage-2.md "Rate limits"); against the live providers within
@@ -52,8 +59,7 @@ from app.domains import normalise_host
 from app.ledger import Reservation, Spending
 from app.lineage import resolve_origin, url_key
 from app.pages import page_meta
-from app.support import (FIELDS, INVESTOR_PHRASES, STATEMENT_PHRASES, TITLE_PHRASES, TITLES, company_name,
-                         names_company, split_page)
+from app.support import FIELDS, STATEMENT_PHRASES, TITLE_PHRASES, TITLES, company_name, names_company, split_page
 from app.timeline import PageVersion
 
 log = logging.getLogger("dossier.research")
@@ -117,11 +123,6 @@ def field_queries(prefix: str) -> list[str]:
 def executive_queries(prefix: str) -> list[str]:
     """The executives' search (D-73): one query with every title's statement phrases."""
     return [f"{prefix} {' '.join(phrase for title in TITLES for phrase in TITLE_PHRASES[title])}"]
-
-
-def investor_queries(prefix: str) -> list[str]:
-    """The investors' search (D-88): one query with the field's statement phrases."""
-    return [f"{prefix} {' '.join(INVESTOR_PHRASES)}"]
 
 
 class WebResearcher:
@@ -219,15 +220,15 @@ class _Build:
         return BuildOutcome(succeeded=self.succeeded or blocked_only, versions=list(self.versions.values()))
 
     async def search_all(self) -> bool:
-        """Kernel path (D-59, D-88): the domain, the name, and the domain with each field's phrases, every
-        executive title's phrases and the investors' phrases.
+        """Kernel path (D-59): the domain, the name, and the domain with each field's phrases and every
+        executive title's phrases. No investors search: on the cost workload it spent 11 units and gained
+        no correct field (D-88).
 
         Returns whether the name search found pages the domain searches did not, which calls for the
         name with each field's phrases as well.
         """
         domain_urls, name_urls = await self.search_each([self.domain, self.name])
-        for urls in await self.search_each([*field_queries(self.domain), *executive_queries(self.domain),
-                                            *investor_queries(self.domain)]):
+        for urls in await self.search_each([*field_queries(self.domain), *executive_queries(self.domain)]):
             domain_urls |= urls
         return bool(name_urls - domain_urls)
 
