@@ -217,6 +217,12 @@ input:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; bord
 .times { margin: 0 0 .6rem; font-size: .875rem; color: var(--muted); }
 .times > span:not(.dot) { white-space: nowrap; }
 
+/* --- origins and corroboration --- */
+
+.origins { margin: 0 0 .6rem; font-size: .875rem; color: var(--muted); display: flex; flex-wrap: wrap; align-items: center; gap: .15rem; }
+.origin-list { color: var(--ink); overflow-wrap: anywhere; }
+.pill-corroborated { background: var(--known-soft); color: var(--known); }
+
 /* --- executives --- */
 
 .field-wide { grid-column: 1 / -1; }
@@ -228,6 +234,12 @@ input:focus-visible { outline: 3px solid var(--focus); outline-offset: 1px; bord
 .exec-evidence summary { cursor: pointer; color: var(--accent); font-weight: 600; min-height: 2rem; display: list-item; }
 .exec-candidates { margin: .5rem 0 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: .3rem; }
 .exec-candidates .selected strong { color: var(--accent); }
+.exec-candidates li { overflow-wrap: anywhere; }
+
+/* --- investors --- */
+
+.investors { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: .75rem 1.25rem; margin: .5rem 0 .75rem; }
+.investor-name { font-family: var(--serif); font-size: 1.35rem; font-weight: 700; margin: .1rem 0 .4rem; overflow-wrap: anywhere; }
 
 /* --- history --- */
 

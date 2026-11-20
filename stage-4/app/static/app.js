@@ -9,8 +9,8 @@
   };
   const TITLES = ["cfo", "coo", "cto"];
   const TITLE_LABELS = { cfo: "Chief Financial Officer", coo: "Chief Operating Officer", cto: "Chief Technology Officer" };
-  const HISTORY_FIELDS = [...FIELDS, "executives"];
-  const HISTORY_LABELS = { ...FIELD_LABELS, executives: "Executives" };
+  const HISTORY_FIELDS = [...FIELDS, "executives", "investors"];
+  const HISTORY_LABELS = { ...FIELD_LABELS, executives: "Executives", investors: "Investors" };
   const ENTRY_LABELS = { initial: "Initial", change: "Change", correction: "Correction" };
   const STATUS_LABELS = { known: "Known", unknown: "Unknown", contested: "Contested" };
   const STATE_HINTS = {
@@ -131,9 +131,25 @@
       h("span", {}, "Learned ", data.learned_at ? formatMoment(data.learned_at) : h("span", { class: "muted" }, "unknown")));
   }
 
+  // "2 independent origins: a.test, b.test · Corroborated since 1 Mar 2026, 09:00 UTC", or nothing for a field
+  // with no value (stage-4.md "Origins").
+  function originsLine(data) {
+    if (data.value === null || data.value === undefined) return null;
+    const origins = data.origins || [];
+    const since = data.corroborated_since;
+    return h("p", { class: "origins", "data-corroborated": data.corroborated ? "true" : "false" },
+      h("span", {}, `${origins.length} independent ${origins.length === 1 ? "origin" : "origins"}: `,
+        h("span", { class: "origin-list" }, origins.join(", "))),
+      h("span", { class: "dot", "aria-hidden": "true" }, " · "),
+      data.corroborated ? h("span", { class: "pill pill-corroborated" }, "Corroborated")
+        : h("span", { class: "muted" }, "Not corroborated"),
+      since ? h("span", {}, h("span", { class: "dot", "aria-hidden": "true" }, " · "), `Corroborated since ${formatMoment(since)}`) : null);
+  }
+
   function formatHistoryValue(field, value) {
     if (value === null || value === undefined) return "No value";
     if (field === "executives") return value.map((m) => `${TITLE_LABELS[m.title] || m.title}: ${m.name}`).join("; ");
+    if (field === "investors") return value.join("; ");
     return formatValue(field, value);
   }
 
@@ -424,6 +440,7 @@
           title: field === "funding_total" ? `${data.value} US dollars` : null }, formatValue(field, data.value))
         : h("p", { class: "field-value field-value-empty" }, "Not known"),
       timesLine(data),
+      originsLine(data),
       contested ? h("p", { class: "contested-marker", testid: `field-contested-${field}` },
         `Sources disagree: ${distinct} different values. `,
         h("a", { href: `/dossiers/${domain}/evidence#evidence-${field}` }, "Compare the evidence")) : null,
@@ -464,11 +481,38 @@
     data.status === "contested" ? h("p", { class: "contested-marker" },
       "Sources name different people for a title. ", h("a", { href: "#executives-evidence" }, "See all candidates")) : null,
     timesLine(data),
-    (data.candidates || []).length ? h("details", { class: "exec-evidence", id: "executives-evidence" },
-      h("summary", {}, `All ${data.candidates.length} ${data.candidates.length === 1 ? "candidate" : "candidates"}`),
-      h("ul", { class: "exec-candidates" }, data.candidates.map((c) => h("li", { class: c.selected ? "selected" : null },
-        h("strong", {}, `${TITLE_LABELS[c.title] || c.title}: ${c.value}`), c.selected ? " (selected)" : "",
-        h("span", { class: "muted" }, ` — ${sourceLabel(c.url)}, ${c.kind ? KIND_LABELS[c.kind] || c.kind : "no kind"}`))))) : null);
+    originsLine(data),
+    allCandidates("executives", data, (c) => `${TITLE_LABELS[c.title] || c.title}: ${c.value}`));
+  }
+
+  // Every candidate of a field listed by person or investor, with its page, kind and origin.
+  function allCandidates(field, data, label) {
+    const candidates = data.candidates || [];
+    if (!candidates.length) return null;
+    return h("details", { class: "exec-evidence", id: `${field}-evidence` },
+      h("summary", {}, `All ${candidates.length} ${candidates.length === 1 ? "candidate" : "candidates"}`),
+      h("ul", { class: "exec-candidates" }, candidates.map((c) => h("li", { class: c.selected ? "selected" : null },
+        h("strong", {}, label(c)), c.selected ? " (selected)" : "",
+        h("span", { class: "muted" }, ` — ${sourceLabel(c.url)}, ${c.kind ? KIND_LABELS[c.kind] || c.kind : "no kind"}, origin ${c.origin}`)))));
+  }
+
+  // Investors: a labelled list of the members, each with its sources (no stage-2 testids, D-96).
+  function investorsCard(data) {
+    const members = data.value || [];
+    const citationsOf = (name) => (data.candidates || []).filter((c) => c.value === name)
+      .map((c) => ({ url: c.url, excerpt: c.excerpt, provider: c.provider }));
+    return h("article", { class: `field field-wide field-${data.status}`, "data-field": "investors", "data-status": data.status,
+      "aria-labelledby": "investors-heading" },
+    h("header", { class: "field-head" },
+      h("h3", { class: "field-label", id: "investors-heading" }, "Investors"),
+      statusPill(data.status)),
+    members.length ? h("ul", { class: "investors" }, members.map((name) => h("li", { class: "investor" },
+      h("p", { class: "investor-name" }, name),
+      h("ul", { class: "citations", "aria-label": `Sources for ${name}` }, citationsOf(name).map(plainCitation)))))
+      : h("p", { class: "field-value field-value-empty" }, "No investor known"),
+    timesLine(data),
+    originsLine(data),
+    allCandidates("investors", data, (c) => c.value));
   }
 
   function historySection(history) {
@@ -524,7 +568,8 @@
       const banner = h("p", { class: `banner banner-${dossier.state}`, role: "status" }, STATE_HINTS[dossier.state]);
       replace(body, dossier.state === "ready" ? null : banner,
         h("div", { class: "fields" }, FIELDS.map((f) => fieldCard(dossier.domain, f, dossier.fields[f])),
-          dossier.fields.executives ? executivesCard(dossier.fields.executives) : null),
+          dossier.fields.executives ? executivesCard(dossier.fields.executives) : null,
+          dossier.fields.investors ? investorsCard(dossier.fields.investors) : null),
         history ? historySection(history) : null);
       refreshButton.disabled = false;
     }
@@ -604,6 +649,7 @@
       h("div", {}, h("dt", {}, "Source"), h("dd", {},
         h("a", { href: candidate.url, rel: "noopener noreferrer", target: "_blank" }, sourceLabel(candidate.url)))),
       h("div", {}, h("dt", {}, "Page kind"), h("dd", {}, candidate.kind ? KIND_LABELS[candidate.kind] || candidate.kind : "Imported (no kind)")),
+      h("div", {}, h("dt", {}, "Origin"), h("dd", { "data-origin": candidate.origin || "" }, candidate.origin || "Unknown")),
       h("div", {}, h("dt", {}, "Published"), h("dd", {}, candidate.published_at ? formatDate(candidate.published_at) : "No publication date")),
       h("div", {}, h("dt", {}, "Served by"), h("dd", {}, PROVIDER_LABELS[candidate.provider] || candidate.provider)),
       h("div", {}, h("dt", {}, "Retrieved"), h("dd", {}, candidate.retrieved_at ? formatMoment(candidate.retrieved_at) : "Unknown")),
