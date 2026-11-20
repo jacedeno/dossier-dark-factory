@@ -307,3 +307,9 @@ testable without the mock and can start right after WO-1.
   queued unread evidence page needed as an original is read once in browser text and is its own original.
   The implementer reports how often (a) happens on the §4 workload (units it costs). Reason: correct
   fields outrank one unit; the case is rare and measurable.
+- **D-99 (implementer delivery 1930031, note 2, extends D-93).** Once a Nimble search in a build has been
+  refused past its retries, the build sends its later searches straight to Tavily `lite` (8 units each)
+  instead of retrying Nimble first. Accepted: otherwise the retries use up the D-30 time allowance and the
+  build reads nothing; the cost applies only under a Nimble search outage and stays inside the 80-unit
+  and batch budgets. Delivery note 1 (a batch build reserves its research run first, so a tight batch
+  budget is taken by the first builds) is within D-91 and recorded as a known gap, not a work order.
