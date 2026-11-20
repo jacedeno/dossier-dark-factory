@@ -481,7 +481,15 @@ def test_a_refused_nimble_search_goes_once_through_tavily():
     outcome, spent, calls = run(router, tavily=True)
     assert calls.count(("search", DOMAIN)) == 4 and calls.count(("tavily", DOMAIN)) == 1
     assert outcome.succeeded and fields_of(outcome)["founded_year"]["value"] == 2014
-    assert spent == 8 + 25 + 3 + 1  # tavily lite, research, render, then the name search through nimble
+    assert spent == 8 + 25 + 3 + 8  # tavily lite, research, render, then the name search straight through tavily
+
+
+def test_after_one_refused_nimble_search_later_searches_go_straight_to_tavily():
+    router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme.")], "acme robotics": [Result("https://x.test/a", "Acme Robotics.")]},
+                        failures={"search": [500] * 4})
+    _, _, calls = run(router, tavily=True)
+    assert [c for c in calls if c[0] in ("search", "tavily")] == [("search", DOMAIN)] * 4 + [
+        ("tavily", DOMAIN), ("tavily", "acme robotics")] + [("tavily", q) for q in ALL_QUERIES[2:3]]
 
 
 def test_without_tavily_a_refused_search_finds_nothing_and_costs_nothing():

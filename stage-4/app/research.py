@@ -178,6 +178,7 @@ class _Build:
         self.succeeded = False  # some provider call succeeded (or answered that a URL has no page)
         self.attempted = False  # some provider call was sent
         self.budget_blocked = False  # some call was not made because the build's or batch's budget had no room
+        self.nimble_search_refused = False  # a Nimble search was refused after its retries (D-93)
         self.kernel_path = kernel is not None and kernel.available()
         self.searches = 0
         self.seen: set[str] = set()  # every URL queued for reading
@@ -355,16 +356,20 @@ class _Build:
     # --- provider calls -----------------------------------------------------------------------------------
 
     async def search(self, query: str) -> Any:
-        """A lite Nimble search; refused after its retries, the same query once through Tavily (D-93)."""
+        """A lite Nimble search; refused after its retries, the same query once through Tavily (D-93). Once a
+        Nimble search has been refused after its retries, the build's later searches go straight to Tavily, so
+        the retries do not use up the build's time."""
         self.searches += 1
-        result = await self.call(COST_SEARCH_LITE, lambda: self.router.search(
-            query, search_depth="lite", max_results=MAX_RESULTS, data_apis=False), retry_lost=True,
-            domain_search=query == self.domain)
-        if result is not REFUSED:
-            return result
+        if not self.nimble_search_refused:
+            result = await self.call(COST_SEARCH_LITE, lambda: self.router.search(
+                query, search_depth="lite", max_results=MAX_RESULTS, data_apis=False), retry_lost=True,
+                domain_search=query == self.domain)
+            if result is not REFUSED:
+                return result
+            self.nimble_search_refused = True
         if not self.tavily:
             return None
-        log.info("search for %s refused by nimble: once through tavily", self.domain)
+        log.info("search for %s refused by nimble: through tavily", self.domain)
         result = await self.call(COST_TAVILY_SEARCH_LITE, lambda: self.router.search(
             query, provider=TAVILY, search_depth="lite", max_results=MAX_RESULTS, data_apis=False),
             retry_lost=False, retries=0)
