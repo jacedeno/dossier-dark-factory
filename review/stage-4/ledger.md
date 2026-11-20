@@ -74,7 +74,7 @@ stage 4 changes. One row per requirement.
 | F-35 | Canonical equal to own URL (case, `www.`, default port, fragment) → rule 2 does not apply | PC; P-25 | |
 | F-36 | Rule 4: otherwise the registrant | W4; PC | |
 | F-37 | Pages with the same origin are one source (syndicated copies with one origin count once for `corroborated` and investor membership) | W4 ferncliff Northwind Ventures (3 copies, 1 origin → not a member); PC | |
-| F-38 | Originals obtained afresh per build, at most once per URL per build, never read twice (D-73/D-83) | W4 log per build | |
+| F-38 | Originals obtained afresh per build, at most once per URL per build, never read twice in browser text (D-73/D-83); a page already read is its own original (no fetch after the read); a plain lineage fetch followed by a browser-text read of the same URL is allowed (D-98) | W4 log per build | |
 | F-39 | Candidates gain `origin`; imported candidates without one get their URL's normalised host | W4; X-01..X-03 | |
 
 ## Corroboration keys

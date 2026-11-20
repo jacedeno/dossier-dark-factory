@@ -238,7 +238,7 @@ def build_checks4(calls, domain, budget=80, path=None):
         issues.append("not exactly one successful search with query == domain")
     if path == "render" and any(c["provider"] == "kernel" for c in calls):
         issues.append("kernel calls with KERNEL_* unset")
-    loaded, plain = {}, {}
+    loaded, plain, late = {}, {}, []   # late: original fetched after the URL was already read (D-82)
     refused_nimble_search = any(c["provider"] == "nimble" and c["method"] == "search" and c.get("status") in (429, 500)
                                 for c in calls)
     for c in calls:
@@ -253,6 +253,8 @@ def build_checks4(calls, domain, budget=80, path=None):
         elif c["provider"] == "nimble" and c["method"] == "extract" and c.get("status") == 200:
             for u in c.get("urls") or []:
                 plain[u] = plain.get(u, 0) + 1
+                if u in loaded:
+                    late.append(u)
         if c["provider"] == "browserbase":
             issues.append(f"browserbase {c['method']} used")
         if c["provider"] == "tavily" and not (c["method"] == "search" and refused_nimble_search):
@@ -263,9 +265,10 @@ def build_checks4(calls, domain, budget=80, path=None):
     twice = [u for u, n in plain.items() if n > 1]
     if twice:
         issues.append(f"original fetched more than once in a build (D-82): {twice}")
-    both = [u for u in plain if u in loaded]
-    if both:
-        issues.append(f"URL both read and fetched as an original in one build (D-82): {both}")
+    # D-98: a plain lineage fetch followed by a browser-text read of the same URL is allowed (not a
+    # D-73 double read); a fetch after the URL was already read in browser text is not (D-82).
+    if late:
+        issues.append(f"original fetched after its URL was already read in this build (D-82): {late}")
     return cost, issues
 
 
