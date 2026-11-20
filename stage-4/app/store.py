@@ -6,7 +6,7 @@ is also written here, in one transaction per mutation, committed before the resp
 journal, ``synchronous=FULL``, so a committed transaction survives an abrupt stop and a restart sees all
 of a mutation or none of it). Writes touch only the rows that changed, so they stay fast as the state
 grows. On start the whole state is read back before the service answers; a build the stop interrupted is
-completed as failed, keeping the units it had recorded.
+completed as failed, keeping the units it had reserved (D-94), which also stay in its batch's spend.
 """
 
 from __future__ import annotations
@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from app import codec
-from app.state import BuildRecord, Dossier, HistoryEntry, IdempotencyKey, IdempotentRecord, State, User
+from app.state import Batch, BuildRecord, Dossier, HistoryEntry, IdempotencyKey, IdempotentRecord, State, User
 
 log = logging.getLogger("dossier.store")
 
@@ -37,8 +37,9 @@ CREATE TABLE IF NOT EXISTS builds (domain TEXT, number INTEGER, data TEXT NOT NU
 CREATE TABLE IF NOT EXISTS history (domain TEXT, field TEXT, position INTEGER, data TEXT NOT NULL,
                                     PRIMARY KEY (domain, field, position));
 CREATE TABLE IF NOT EXISTS feed (seq INTEGER PRIMARY KEY, data TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS batches (id TEXT PRIMARY KEY, data TEXT NOT NULL);
 """
-_TABLES = ("meta", "users", "tokens", "idempotency", "dossiers", "builds", "history", "feed")
+_TABLES = ("meta", "users", "tokens", "idempotency", "dossiers", "builds", "history", "feed", "batches")
 
 
 def _dump(value: Any) -> str:
@@ -65,10 +66,11 @@ class Store:
              idempotency: Iterable[IdempotencyKey] = (), dossiers: Iterable[Dossier] = (),
              builds: Iterable[tuple[Dossier, BuildRecord]] = (),
              history: Iterable[tuple[Dossier, str, int, HistoryEntry]] = (),
-             feed: Iterable[dict[str, Any]] = (), clock: datetime | None = _UNSET) -> None:
+             feed: Iterable[dict[str, Any]] = (), batches: Iterable[Batch] = (),
+             clock: datetime | None = _UNSET) -> None:
         """Write the named parts of ``state`` (and the clock, when given) in one transaction."""
         with self._transaction() as db:
-            self._write(db, state, users, tokens, idempotency, dossiers, builds, history, feed)
+            self._write(db, state, users, tokens, idempotency, dossiers, builds, history, feed, batches)
             if clock is not _UNSET:
                 self._write_clock(db, clock)
 
@@ -81,7 +83,7 @@ class Store:
             self._write(db, state, state.users.values(), state.tokens, state.idempotency, dossiers,
                         [(d, b) for d in dossiers for b in d.builds],
                         [(d, name, i, h) for d in dossiers for name, entries in d.history.items()
-                         for i, h in enumerate(entries)], state.feed)
+                         for i, h in enumerate(entries)], state.feed, state.batches.values())
             self._write_clock(db, clock)
 
     def _transaction(self) -> _Transaction:
@@ -90,7 +92,7 @@ class Store:
     def _write(self, db: sqlite3.Connection, state: State, users: Iterable[User], tokens: Iterable[str],
                idempotency: Iterable[IdempotencyKey], dossiers: Iterable[Dossier],
                builds: Iterable[tuple[Dossier, BuildRecord]], history: Iterable[tuple[Dossier, str, int, HistoryEntry]],
-               feed: Iterable[dict[str, Any]]) -> None:
+               feed: Iterable[dict[str, Any]], batches: Iterable[Batch]) -> None:
         db.executemany("INSERT INTO users (id, data) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data",
                        [(u.id, _dump(codec.user_json(u))) for u in users])
         db.executemany("INSERT OR REPLACE INTO tokens (token, user_id) VALUES (?, ?)",
@@ -107,6 +109,9 @@ class Store:
         rows = [(entry["seq"], _dump(entry)) for entry in feed]
         db.executemany("INSERT OR REPLACE INTO feed (seq, data) VALUES (?, ?)", rows)
         db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('feed_seq', ?)", (str(state.feed_seq),))
+        db.executemany("INSERT INTO batches (id, data) VALUES (?, ?) ON CONFLICT (id) DO UPDATE SET data = excluded.data",
+                       [(b.id, _dump(codec.batch_json(b))) for b in batches])
+        db.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('batch_seq', ?)", (str(state.batch_seq),))
 
     def _write_clock(self, db: sqlite3.Connection, clock: datetime | None) -> None:
         if clock is None:
@@ -137,6 +142,10 @@ class Store:
         for domain, field, data in db.execute("SELECT domain, field, data FROM history ORDER BY domain, field, position"):
             state.dossiers[domain].history[field].append(codec.history_from_json(json.loads(data)))
         state.feed = [json.loads(data) for (data,) in db.execute("SELECT data FROM feed ORDER BY seq")]
+        state.batch_seq = int(meta.get("batch_seq", "0"))
+        for (data,) in db.execute("SELECT data FROM batches ORDER BY rowid"):
+            batch = codec.batch_from_json(json.loads(data))
+            state.batches[batch.id] = batch
         self._close_interrupted(state)
         return state, clock
 

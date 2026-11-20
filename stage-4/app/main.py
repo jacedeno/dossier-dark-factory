@@ -13,7 +13,7 @@ from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import Route
 
-from app import api_auth, api_control, api_dossiers, web
+from app import api_auth, api_batches, api_control, api_dossiers, web
 from app.builds import Researcher
 from app.clock import Clock
 from app.http import ApiError
@@ -61,6 +61,8 @@ def build_app(researcher: Researcher | None = None) -> Starlette:
         Route("/dossiers/{domain}/values", api_dossiers.get_values, methods=["GET"]),
         Route("/dossiers/{domain}/history", api_dossiers.get_history, methods=["GET"]),
         Route("/changes", api_dossiers.list_changes, methods=["GET"]),
+        Route("/batches", api_batches.create_batch, methods=["POST"]),
+        Route("/batches/{batch_id}", api_batches.get_batch, methods=["GET"]),
         Route("/", web.screen, methods=["GET"]),
         Route("/signup", web.screen, methods=["GET"]),
         Route("/login", web.screen, methods=["GET"]),

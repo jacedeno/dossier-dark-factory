@@ -43,7 +43,7 @@ class Builds:
 
     async def research(self, domain, spend, retrieved_at):
         self.calls += 1
-        spend(5)
+        spend.reserve(5)
         if self.hold is not None:
             await self.hold.wait()
         versions = self.script.pop(0)

@@ -14,6 +14,7 @@ from web_router import ExtractFailedError, ProviderError
 from app import research
 from app.browsers import KernelUnavailable
 from app.candidates import decide_fields
+from app.ledger import BUILD_CAP, Reservation
 from app.support import FIELDS
 
 
@@ -84,9 +85,10 @@ class FakeRouter:
         if pending:
             raise provider_error(pending.pop(0))
 
-    async def search(self, query, **_):
-        self.calls.append(("search", query))
-        self._fail("search")
+    async def search(self, query, provider=None, **_):
+        method = "tavily" if provider == "tavily" else "search"
+        self.calls.append((method, query))
+        self._fail(method)
         return SearchResponse(self.results.get(query, []))
 
     async def extract(self, urls, provider_options=None, **_):
@@ -125,10 +127,29 @@ def no_retry_wait(monkeypatch):
     monkeypatch.setattr(research, "RETRY_DELAY", 0)
 
 
-def run(router, kernel=None, live=False):
-    spent: list[int] = []
-    outcome = asyncio.run(research._Build(router, kernel, DOMAIN, spent.append, AT, live=live).run())
-    return outcome, sum(spent), router.calls
+class FakeSpending:
+    """The build's cap and, optionally, a smaller budget (a batch's), with every reservation kept or released."""
+
+    def __init__(self, budget: int = BUILD_CAP):
+        self.budget = budget
+        self.units = 0
+        self.domain_searches = 0
+
+    def reserve(self, cost, domain_search=False):
+        if self.units + cost > min(self.budget, BUILD_CAP):
+            return None
+        self.units += cost
+        self.domain_searches += domain_search
+        return Reservation(cost)
+
+    def release(self, reservation):
+        self.units -= reservation.cost
+
+
+def run(router, kernel=None, live=False, spending=None, tavily=False):
+    spending = spending or FakeSpending()
+    outcome = asyncio.run(research._Build(router, kernel, DOMAIN, spending, AT, live=live, tavily=tavily).run())
+    return outcome, spending.units, router.calls
 
 
 def searches(calls):
@@ -266,7 +287,7 @@ def test_budget_is_never_exceeded_and_company_pages_come_first():
     results[DOMAIN] = [Result("https://x.test/first", "Acme Robotics."), Result(OWN, "Acme Robotics.")]
     router = FakeRouter(results=results, pages={OWN: "Acme Robotics was founded in 2014."})
     outcome, spent, calls = run(router)
-    assert spent <= research.BUDGET_UNITS
+    assert spent <= BUILD_CAP
     reads = [url for kind, url in calls if kind == "render"]
     assert reads[0] == OWN
     assert fields_of(outcome)["founded_year"]["value"] == 2014
@@ -449,3 +470,73 @@ def test_investor_candidates_carry_origins():
     outcome, _, _ = run(router)
     investors = fields_of(outcome)["investors"]
     assert investors["value"] == ["Northwind Ventures"] and investors["origins"] == ["registry.test"]
+
+
+# --- provider failure (stage-4.md "Provider failure"; D-91, D-93) -------------------------------------------
+
+
+def test_a_refused_nimble_search_goes_once_through_tavily():
+    page = "Kind: own\n\nAcme Robotics was founded in 2014."
+    router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme.")]}, pages={OWN: page},
+                        failures={"search": [500] * 4})
+    outcome, spent, calls = run(router, tavily=True)
+    assert calls.count(("search", DOMAIN)) == 4 and calls.count(("tavily", DOMAIN)) == 1
+    assert outcome.succeeded and fields_of(outcome)["founded_year"]["value"] == 2014
+    assert spent == 8 + 25 + 3 + 1  # tavily lite, research, render, then the name search through nimble
+
+
+def test_without_tavily_a_refused_search_finds_nothing_and_costs_nothing():
+    router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme.")]}, failures={"search": [500] * 4})
+    outcome, spent, calls = run(router)
+    assert not any(kind == "tavily" for kind, _ in calls)
+    assert calls.count(("search", DOMAIN)) == 4
+
+
+def test_a_refused_render_goes_to_kernel_when_available():
+    page = "Kind: own\n\nAcme Robotics was founded in 2014."
+    router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme.")]}, pages={OWN: page}, failures={"extract": [500] * 4})
+
+    class LateKernel(FakeKernel):
+        """Unavailable for the build's first read, available after (as after a pause)."""
+        first = True
+
+        async def load(self, url, timeout):
+            if self.first:
+                self.first = False
+                raise KernelUnavailable("busy")
+            return await super().load(url, timeout)
+
+    outcome, spent, calls = run(router, kernel=LateKernel(router))
+    assert ("load", OWN) in calls and fields_of(outcome)["founded_year"]["candidates"][0]["provider"] == "kernel"
+
+
+def test_research_down_still_completes_ready():
+    page = "Kind: own\n\nAcme Robotics was founded in 2014."
+    router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme.")]}, pages={OWN: page},
+                        failures={"research": [500] * 4})
+    outcome, spent, _ = run(router)
+    assert outcome.succeeded and fields_of(outcome)["founded_year"]["value"] == 2014
+    assert spent == len(FIRST_TWO) + 3  # the refused research run cost nothing
+
+
+def test_everything_refused_fails_and_costs_nothing():
+    router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme.")]},
+                        failures={m: [500] * 40 for m in ("search", "extract", "research", "tavily")})
+    outcome, spent, _ = run(router, tavily=True)
+    assert not outcome.succeeded and spent == 0
+
+
+def test_a_build_with_no_budget_completes_with_nothing():
+    router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme.")]})
+    outcome, spent, calls = run(router, spending=FakeSpending(budget=0))
+    assert outcome.succeeded and outcome.versions == [] and calls == [] and spent == 0
+
+
+def test_a_tight_budget_keeps_the_domain_search_and_reads_what_fits():
+    page = "Kind: own\n\nAcme Robotics was founded in 2014."
+    router = FakeRouter(results={DOMAIN: [Result(OWN, "Acme.")]}, pages={OWN: page})
+    spending = FakeSpending(budget=5)
+    outcome, spent, calls = run(router, spending=spending)
+    assert spent <= 5 and spending.domain_searches == 1
+    assert ("research", research.research_query(DOMAIN)) not in calls  # 25 units do not fit
+    assert fields_of(outcome)["founded_year"]["value"] == 2014

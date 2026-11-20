@@ -102,3 +102,27 @@ def test_unset_clock_keeps_following_system_time_and_reset_empties_the_store():
         assert client.app.state.clock.fixed.isoformat() == FIXTURE["now"]
         assert client.post("/auth/login", json={"email": "z@example.com", "password": "longpassword"}
                            ).status_code == 401
+
+
+def test_batch_with_running_builds_ends_done_after_a_restart_with_every_reserved_unit():
+    builds = Builds()
+    with TestClient(build_app(builds)) as client:
+        assert client.post("/_test/reset", json=FIXTURE).status_code == 204
+        token = client.post("/auth/login", json={"email": "ada@example.com", "password": "correct horse"}
+                            ).json()["token"]
+        headers = {"Authorization": f"Bearer {token}"}
+        builds.hold = asyncio.Event()  # each build reserves 5 units, then never finishes
+        builds.script.extend([[], []])
+        body = client.post("/batches", json={"domains": [DOMAIN, "other.test"], "budget_units": 7},
+                           headers={**headers, "Idempotency-Key": "a"}).json()
+        running = client.get(f"/batches/{body['batch_id']}", headers=headers).json()
+        assert running["state"] == "running" and running["spent_units"] <= 7
+        spent = running["spent_units"]
+    with TestClient(build_app(Builds())) as client:
+        after = client.get(f"/batches/{body['batch_id']}", headers=headers).json()
+        assert after["state"] == "done" and after["spent_units"] == spent
+        assert all(d["state"] == "failed" for d in after["dossiers"])
+        total = sum(client.get(f"/dossiers/{d}", headers=headers).json()["spent_units"] for d in (DOMAIN, "other.test"))
+        assert total == spent
+        assert client.post("/batches", json={"domains": ["new.test"], "budget_units": 7},
+                           headers={**headers, "Idempotency-Key": "b"}).json()["batch_id"] == "b_2"

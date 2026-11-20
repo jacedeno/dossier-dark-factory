@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.candidates import Candidate
-from app.state import BuildRecord, Dossier, HistoryEntry, User
+from app.state import Batch, BuildRecord, Dossier, HistoryEntry, User
 from app.timeline import PageVersion
 
 
@@ -71,3 +71,13 @@ def user_json(u: User) -> dict[str, Any]:
 
 def user_from_json(raw: dict[str, Any]) -> User:
     return User(id=raw["id"], email=raw["email"], password_hash=raw["password_hash"], display_name=raw["display_name"])
+
+
+def batch_json(b: Batch) -> dict[str, Any]:
+    return {"id": b.id, "user_id": b.user_id, "budget_units": b.budget_units, "domains": list(b.domains),
+            "spent_units": b.spent_units, "builds": [[domain, number] for domain, number in b.builds]}
+
+
+def batch_from_json(raw: dict[str, Any]) -> Batch:
+    return Batch(id=raw["id"], user_id=raw["user_id"], budget_units=raw["budget_units"], domains=list(raw["domains"]),
+                 spent_units=raw["spent_units"], builds=[(domain, number) for domain, number in raw["builds"]])

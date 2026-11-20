@@ -101,6 +101,24 @@ class Dossier:
 
 
 @dataclass
+class Batch:
+    """Companies researched under one shared budget (stage-4.md "Batches", D-90 to D-92)."""
+
+    id: str  # b_<n>
+    user_id: str
+    budget_units: int
+    domains: list[str]  # normalised, in request order
+    spent_units: int = 0
+    builds: list[tuple[str, int]] = field(default_factory=list)  # (domain, build number) of each build it started
+    # Units set aside for each running build's domain search (D-91); never stored: a restart ends the builds.
+    set_aside: dict[str, int] = field(default_factory=dict, repr=False, compare=False)
+
+    def free_units(self) -> int:
+        """What is left of the budget for calls that do not draw on a set-aside."""
+        return self.budget_units - self.spent_units - sum(self.set_aside.values())
+
+
+@dataclass
 class IdempotentRecord:
     """A completed request on an idempotent write path: its body (as canonical JSON) and its response."""
 
@@ -120,6 +138,8 @@ class State:
     idempotency: dict[IdempotencyKey, IdempotentRecord] = field(default_factory=dict)
     feed: list[dict[str, Any]] = field(default_factory=list)  # every change and correction, by seq
     feed_seq: int = 0  # the last seq given; the next entry gets feed_seq + 1 (D-67)
+    batches: dict[str, Batch] = field(default_factory=dict)
+    batch_seq: int = 0  # the last batch number given; the next batch is b_<batch_seq + 1> (D-90)
     store: Store | None = field(default=None, repr=False, compare=False)
 
     def add_user(self, user: User) -> None:

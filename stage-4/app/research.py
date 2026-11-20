@@ -49,6 +49,7 @@ from app.browsers import KernelPages, KernelUnavailable, kernel_configured
 from app.builds import BuildOutcome
 from app.candidates import claim_candidate, page_candidates
 from app.domains import normalise_host
+from app.ledger import Reservation, Spending
 from app.lineage import resolve_origin, url_key
 from app.pages import page_meta
 from app.support import (FIELDS, INVESTOR_PHRASES, STATEMENT_PHRASES, TITLE_PHRASES, TITLES, company_name,
@@ -59,9 +60,10 @@ log = logging.getLogger("dossier.research")
 
 NIMBLE = "nimble"
 KERNEL = "kernel"
+TAVILY = "tavily"
 LIVE_HOST = "sdk.nimbleway.com"
-BUDGET_UNITS = 80
 COST_SEARCH_LITE = 1
+COST_TAVILY_SEARCH_LITE = 8
 COST_RENDER = 3
 COST_EXTRACT = 1  # a plain Nimble extract: the served text, header included, for an original's lineage
 COST_KERNEL_PAGE = 1
@@ -83,6 +85,11 @@ RESEARCH_FIELD_TYPES = {
 }
 
 T = TypeVar("T")
+
+
+def tavily_configured() -> bool:
+    """Tavily is the search failover only when its key is set (D-93)."""
+    return bool(os.environ.get("TAVILY_API_KEY"))
 
 
 def is_live() -> bool:
@@ -129,14 +136,18 @@ class WebResearcher:
             config: dict[str, dict[str, Any]] = {NIMBLE: {"max_retries": 0, "timeout": CALL_TIMEOUT}}
             if kernel_configured():
                 config[KERNEL] = {"base_url": os.environ["KERNEL_BASE_URL"], "timeout": CALL_TIMEOUT}
+            if tavily_configured():
+                base = os.environ.get("TAVILY_BASE_URL")
+                config[TAVILY] = {"timeout": CALL_TIMEOUT, **({"api_base_url": base} if base else {})}
             self._router = AsyncWebRouter(NIMBLE, provider_config=config, router=None)
             if kernel_configured():
                 self._kernel = KernelPages(self._router)
         return self._router
 
-    async def research(self, domain: str, spend: Callable[[int], None], retrieved_at: str) -> BuildOutcome:
+    async def research(self, domain: str, spending: Spending, retrieved_at: str) -> BuildOutcome:
         router = self._client()
-        return await _Build(router, self._kernel, domain, spend, retrieved_at, live=is_live()).run()
+        return await _Build(router, self._kernel, domain, spending, retrieved_at, live=is_live(),
+                            tavily=tavily_configured()).run()
 
 
 @dataclass
@@ -150,19 +161,22 @@ class _Result:
 
 class _Build:
     def __init__(self, router: AsyncWebRouter, kernel: KernelPages | None, domain: str,
-                 spend: Callable[[int], None], retrieved_at: str, live: bool) -> None:
+                 spending: Spending, retrieved_at: str, live: bool, tavily: bool = False) -> None:
         self.router = router
         self.kernel = kernel
         self.domain = domain
         self.name = company_name(domain)
-        self.spend = spend
+        self.spending = spending
+        self.tavily = tavily
         self.retrieved_at = retrieved_at
         self.live = live
         self.started = time.monotonic()
         self.allowance, self.min_window = (LIVE_ALLOWANCE, LIVE_MIN_WINDOW) if live else (MOCK_ALLOWANCE,
                                                                                           MOCK_MIN_WINDOW)
-        self.reserved = 0
-        self.succeeded = False
+        self.units = 0  # units reserved and kept
+        self.succeeded = False  # some provider call succeeded (or answered that a URL has no page)
+        self.attempted = False  # some provider call was sent
+        self.budget_blocked = False  # some call was not made because the build's or batch's budget had no room
         self.kernel_path = kernel is not None and kernel.available()
         self.searches = 0
         self.seen: set[str] = set()  # every URL queued for reading
@@ -198,9 +212,11 @@ class _Build:
             if not research.done():
                 research.cancel()
         self.add_claims()
-        log.info("build of %s: %d searches, %d originals fetched, %d units reserved, %s path", self.domain,
-                 self.searches, self.original_fetches, self.reserved, "kernel" if self.kernel_path else "render")
-        return BuildOutcome(succeeded=self.succeeded, versions=list(self.versions.values()))
+        log.info("build of %s: %d searches, %d originals fetched, %d units, %s path", self.domain,
+                 self.searches, self.original_fetches, self.units, "kernel" if self.kernel_path else "render")
+        # A build that could make no call for want of budget completes with what it has: nothing (D-91).
+        blocked_only = not self.attempted and self.budget_blocked
+        return BuildOutcome(succeeded=self.succeeded or blocked_only, versions=list(self.versions.values()))
 
     async def search_all(self) -> bool:
         """Kernel path (D-59, D-88): the domain, the name, and the domain with each field's phrases, every
@@ -317,7 +333,7 @@ class _Build:
             return self.texts.get(key)
         self.original_fetches += 1
         response = await self.call(COST_EXTRACT, lambda: self.router.extract([url], data_apis=False), retry_lost=True)
-        text = response.documents[0].content if response is not None and response.documents else None
+        text = response.documents[0].content if response not in (None, REFUSED) and response.documents else None
         if text:
             self.texts[key] = text
         return text or None
@@ -338,45 +354,68 @@ class _Build:
     # --- provider calls -----------------------------------------------------------------------------------
 
     async def search(self, query: str) -> Any:
+        """A lite Nimble search; refused after its retries, the same query once through Tavily (D-93)."""
         self.searches += 1
-        return await self.call(COST_SEARCH_LITE, lambda: self.router.search(
-            query, search_depth="lite", max_results=MAX_RESULTS, data_apis=False), retry_lost=True)
+        result = await self.call(COST_SEARCH_LITE, lambda: self.router.search(
+            query, search_depth="lite", max_results=MAX_RESULTS, data_apis=False), retry_lost=True,
+            domain_search=query == self.domain)
+        if result is not REFUSED:
+            return result
+        if not self.tavily:
+            return None
+        log.info("search for %s refused by nimble: once through tavily", self.domain)
+        result = await self.call(COST_TAVILY_SEARCH_LITE, lambda: self.router.search(
+            query, provider=TAVILY, search_depth="lite", max_results=MAX_RESULTS, data_apis=False),
+            retry_lost=False, retries=0)
+        return None if result is REFUSED else result
 
     async def read_page(self, url: str) -> tuple[str, str] | None:
-        """The page's browser text and the provider that served it, or None when it could not be read."""
-        if self.kernel is not None and self.kernel.available():
-            if not self._reserve(COST_KERNEL_PAGE):
-                return None
-            try:
-                text = await self.kernel.load(url, timeout=self.call_timeout())
-            except KernelUnavailable as error:
-                if error.charged:
-                    self.spend(COST_KERNEL_PAGE)
-                else:
-                    self.reserved -= COST_KERNEL_PAGE
-            else:
-                self.succeeded = True
-                if text is None:  # no page at this URL: nothing served, nothing charged
-                    self.reserved -= COST_KERNEL_PAGE
-                    return None
-                self.spend(COST_KERNEL_PAGE)
-                return KERNEL, text
-        return await self.render(url)
+        """The page's browser text and the provider that served it, or None when it could not be read.
 
-    async def render(self, url: str) -> tuple[str, str] | None:
+        Through a Kernel session when one can be had, else Nimble's rendered extract; a rendered extract
+        refused after its retries goes to Kernel when it is available (D-93).
+        """
+        if self.kernel is not None and self.kernel.available():
+            served = await self.kernel_read(url)
+            if served is not REFUSED:
+                return served  # type: ignore[return-value]
         response = await self.call(COST_RENDER, lambda: self.router.extract(
             [url], data_apis=False, provider_options={"render": True}), retry_lost=True)
+        if response is REFUSED:
+            if self.kernel is not None and self.kernel.available():
+                served = await self.kernel_read(url)
+                return None if served is REFUSED else served  # type: ignore[return-value]
+            return None
         if response is None or not response.documents:
             return None
         text = response.documents[0].content
         return (NIMBLE, text) if text else None
 
+    async def kernel_read(self, url: str) -> tuple[str, str] | None | object:
+        """The page loaded in a Kernel session (1 unit): its text, ``None`` when the URL has no page (nothing
+        charged), or REFUSED when no session could serve it."""
+        reservation = self._reserve(COST_KERNEL_PAGE)
+        if reservation is None:
+            return None
+        self.attempted = True
+        try:
+            text = await self.kernel.load(url, timeout=self.call_timeout())  # type: ignore[union-attr]
+        except KernelUnavailable as error:
+            if not error.charged:
+                self._release(reservation)
+            return REFUSED
+        self.succeeded = True
+        if text is None:  # no page at this URL: nothing served, nothing charged
+            self._release(reservation)
+            return None
+        return KERNEL, text
+
     async def research_run(self) -> None:
         timeout = min(RESEARCH_TIMEOUT, LIVE_ALLOWANCE - self.elapsed())
         response = await self.call(COST_RESEARCH, lambda: asyncio.wait_for(self.router.research(
             research_query(self.domain), output_schema=research_schema(), timeout=None), timeout), retry_lost=False)
-        if response is None:
-            return
+        if response is None or response is REFUSED:
+            return  # the build continues without it (D-93)
         structured = response.structured if isinstance(response.structured, dict) else {}
         for citation in response.citations or []:
             field = (citation.field or "").removeprefix("$.").strip()
@@ -405,11 +444,20 @@ class _Build:
         """Whether a call started ``after`` seconds from now still fits the allowance."""
         return self.allowance - self.elapsed() - after >= self.min_window
 
-    def _reserve(self, cost: int) -> bool:
-        if self.reserved + cost > BUDGET_UNITS or not self._time_for_call():
-            return False
-        self.reserved += cost
-        return True
+    def _reserve(self, cost: int, domain_search: bool = False) -> Reservation | None:
+        """Reserve a call's units (durably, D-94) when the allowance and the budgets leave room for it."""
+        if not self._time_for_call():
+            return None
+        reservation = self.spending.reserve(cost, domain_search)
+        if reservation is None:
+            self.budget_blocked = True
+            return None
+        self.units += cost
+        return reservation
+
+    def _release(self, reservation: Reservation) -> None:
+        self.spending.release(reservation)
+        self.units -= reservation.cost
 
     async def _wait_after_429(self) -> None:
         if self._waiting == 0:
@@ -422,16 +470,22 @@ class _Build:
             if self._waiting == 0:
                 self._waited += time.monotonic() - self._wait_began
 
-    async def call(self, cost: int, make: Callable[[], Awaitable[T]], retry_lost: bool) -> T | None:
-        """One provider call with retries; ``None`` when it never succeeded.
+    async def call(self, cost: int, make: Callable[[], Awaitable[T]], retry_lost: bool, retries: int = MAX_RETRIES,
+                   domain_search: bool = False) -> T | None | object:
+        """One provider call with retries: its result; ``None`` when it was not made, was lost or found no page;
+        REFUSED when the provider refused it (error status) on its last attempt.
 
-        A refusal (error status) frees its reservation and is retried when it is a 429 or 5xx. A lost
-        call (timeout, connection failure) is charged, and retried only when ``retry_lost`` and the
-        budget allows another reservation. An extract answered with no page is charged and not retried.
+        Every attempt reserves the call's units first. A refusal releases them (it cost nothing) and is retried
+        when it is a 429 or 5xx, after waiting. A lost call (timeout, connection failure) keeps them, and is
+        retried only when ``retry_lost``. An extract answered with no page keeps them and is not retried.
         """
-        if not self._reserve(cost):
+        reservation = self._reserve(cost, domain_search)
+        if reservation is None:
             return None
-        for attempt in range(MAX_RETRIES + 1):
+        for attempt in range(retries + 1):
+            if attempt and (reservation := self._reserve(cost, domain_search)) is None:
+                return None
+            self.attempted = True
             try:
                 result = await make()
             except asyncio.CancelledError:
@@ -439,36 +493,32 @@ class _Build:
             except Exception as error:  # noqa: BLE001 -- every provider failure ends here, never in the request
                 outcome, status = _classify(error)
                 log.info("call for %s: %s (attempt %d): %s", self.domain, outcome, attempt + 1, error)
-                last = attempt == MAX_RETRIES
+                last = attempt == retries
                 if outcome == _NO_PAGE:
-                    self.spend(cost)
                     self.succeeded = True
                     return None
                 if outcome == _LOST:
-                    self.spend(cost)
-                    if last or not retry_lost or not self._reserve(cost):
+                    if last or not retry_lost:
                         return None
                     continue
+                self._release(reservation)
                 if outcome == _REFUSED or last:
-                    self.reserved -= cost
-                    return None
+                    return REFUSED
                 if status == 429:
                     await self._wait_after_429()  # not counted toward the allowance
                     if not self._time_for_call():
-                        self.reserved -= cost
-                        return None
+                        return REFUSED
                     continue
                 if not self._time_for_call(after=RETRY_DELAY):
-                    self.reserved -= cost
-                    return None
+                    return REFUSED
                 await asyncio.sleep(RETRY_DELAY)
                 continue
-            self.spend(cost)
             self.succeeded = True
             return result
         return None
 
 
+REFUSED = object()  # what call() gives for a call the provider refused on its last attempt
 _NO_PAGE, _LOST, _REFUSED, _RETRYABLE = "no page", "lost", "refused", "refused, retryable"
 
 

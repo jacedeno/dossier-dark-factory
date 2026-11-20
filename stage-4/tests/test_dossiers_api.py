@@ -31,7 +31,7 @@ class ScriptedResearcher:
 
     async def research(self, domain, spend, retrieved_at):
         self.calls.append(domain)
-        spend(3)
+        spend.reserve(3)
         if self.hold is not None:
             await self.hold.wait()
         found = Candidate("legal_name", f"{domain} Inc.", f"https://{domain}/", "x", "nimble", "own", None,

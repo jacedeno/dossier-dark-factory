@@ -17,12 +17,13 @@ import asyncio
 import logging
 from dataclasses import dataclass, field
 from datetime import datetime
-from typing import Callable, Protocol
+from typing import Protocol
 
 from app.candidates import decide_fields
 from app.clock import format_timestamp
 from app.corroboration import add_corroborated_since
-from app.state import BuildRecord, Dossier, HistoryEntry, State
+from app.ledger import Ledger, Spending
+from app.state import Batch, BuildRecord, Dossier, HistoryEntry, State
 from app.timeline import INITIAL, PageVersion, advance, feed_entry, history_entry, with_learned_at
 
 log = logging.getLogger("dossier.builds")
@@ -37,34 +38,34 @@ class BuildOutcome:
 
 
 class Researcher(Protocol):
-    async def research(self, domain: str, spend: Callable[[int], None], retrieved_at: str) -> BuildOutcome:
-        """Research one company; ``spend`` is called with the units of each provider call as it is made.
+    async def research(self, domain: str, spending: Spending, retrieved_at: str) -> BuildOutcome:
+        """Research one company; every provider call reserves its units through ``spending`` first.
 
         ``retrieved_at`` is the build's time, given to every candidate it gathers.
         """
         ...
 
 
-def start_build(state: State, dossier: Dossier, started_at: datetime, researcher: Researcher) -> BuildRecord:
-    """Mark the dossier building, record the build and run it in the background.
+def start_build(state: State, dossier: Dossier, started_at: datetime, researcher: Researcher,
+                batch: Batch | None = None) -> BuildRecord:
+    """Mark the dossier building, record the build and run it in the background, under ``batch``'s budget too
+    when given (the build is then one of the batch's).
 
-    The caller writes the dossier and the returned record to the store with its own changes.
+    The caller writes the dossier, the returned record and the batch to the store with its own changes.
     """
     record = BuildRecord(number=len(dossier.builds) + 1, time=format_timestamp(started_at))
     dossier.builds.append(record)
     dossier.state = "building"
-    dossier.build_task = asyncio.get_running_loop().create_task(_run(state, dossier, record, researcher))
+    if batch is not None:
+        batch.builds.append((dossier.domain, record.number))
+    ledger = Ledger(state, dossier, record, batch)
+    dossier.build_task = asyncio.get_running_loop().create_task(_run(state, dossier, record, researcher, ledger))
     return record
 
 
-async def _run(state: State, dossier: Dossier, record: BuildRecord, researcher: Researcher) -> None:
-    def spend(units: int) -> None:
-        dossier.spent_units += units
-        record.units += units
-        state.save(dossiers=[dossier], builds=[(dossier, record)])  # the spend survives an abrupt stop (D-71)
-
+async def _run(state: State, dossier: Dossier, record: BuildRecord, researcher: Researcher, ledger: Ledger) -> None:
     try:
-        outcome = await researcher.research(dossier.domain, spend, record.time)
+        outcome = await researcher.research(dossier.domain, ledger, record.time)
     except asyncio.CancelledError:
         raise
     except Exception:
@@ -72,6 +73,7 @@ async def _run(state: State, dossier: Dossier, record: BuildRecord, researcher: 
         outcome = BuildOutcome(succeeded=False)
     finally:
         dossier.build_task = None
+        ledger.finish()
     complete_build(state, dossier, record, outcome)
 
 
