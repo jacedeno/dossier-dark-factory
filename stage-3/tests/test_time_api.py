@@ -246,3 +246,13 @@ def test_unknown_after_first_build_then_first_value_is_a_change(client, builds):
     assert client.get(f"/dossiers/{DOMAIN}/history").json()["fields"]["ceo"] == []
     run_build(client, builds, [page(TEAM, "2020-01-01", ("ceo", "A Aa"))], at=T1)
     assert [e["type"] for e in client.get(f"/dossiers/{DOMAIN}/history").json()["fields"]["ceo"]] == ["change"]
+
+
+def test_value_disappearing_is_recorded_with_its_build_time(client, builds):
+    run_build(client, builds, [page(TEAM, "2021-04-01", ("ceo", "Dana Ruiz"))], create=True)
+    read = run_build(client, builds, [page(TEAM, "2021-04-01")], at=T1)
+    assert read["fields"]["ceo"]["learned_at"] is None and read["fields"]["ceo"]["true_from"] is None
+    last = client.get(f"/dossiers/{DOMAIN}/history").json()["fields"]["ceo"][-1]
+    assert last == {"type": "change", "value": None, "true_from": None, "learned_at": T1, "citations": []}
+    [change] = client.get("/changes").json()["changes"]
+    assert (change["from"], change["to"], change["true_from"], change["learned_at"]) == ("Dana Ruiz", None, None, T1)

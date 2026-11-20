@@ -91,7 +91,7 @@ def complete_build(state: State, dossier: Dossier, record: BuildRecord, outcome:
     added: list[tuple[str, int, HistoryEntry]] = []
     feed: list[dict] = []
     for name, kind in kinds:
-        entry = HistoryEntry(record.number, history_entry(kind, fields[name]))
+        entry = HistoryEntry(record.number, history_entry(kind, fields[name], record.time))
         dossier.history[name].append(entry)
         added.append((name, len(dossier.history[name]) - 1, entry))
         if kind != INITIAL:

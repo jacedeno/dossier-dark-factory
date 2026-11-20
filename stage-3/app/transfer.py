@@ -129,7 +129,7 @@ def _timestamp(value: Any, what: str, nullable: bool = False) -> str | None:
     if value is None and nullable:
         return None
     _require(isinstance(value, str) and parse_published(value) is not None, f"{what} must be an RFC 3339 timestamp")
-    return value
+    return value  # type: ignore[no-any-return]
 
 
 def _date(value: Any, what: str) -> str | None:
@@ -206,7 +206,7 @@ def _upgraded_dossier(entry: dict[str, Any], schema: int, domain: str, state: st
         field = dossier.fields[name]
         if field["value"] is not None:
             field["learned_at"] = researched_at
-            dossier.history[name].append(HistoryEntry(record.number, history_entry(INITIAL, field)))
+            dossier.history[name].append(HistoryEntry(record.number, history_entry(INITIAL, field, researched_at)))
     return dossier
 
 
@@ -269,7 +269,7 @@ def _v3_history(raw: Any, builds: list[BuildRecord]) -> dict[str, list[HistoryEn
             _require(set(entry) == {"build", "type", "value", "true_from", "learned_at", "citations"},
                      "history entry keys")
             _date(entry.get("true_from"), "history entry true_from")
-            _timestamp(entry.get("learned_at"), "history entry learned_at", nullable=True)
+            _timestamp(entry.get("learned_at"), "history entry learned_at")
             _list(entry.get("citations"), "history entry citations")
             history[name].append(codec.history_from_json(entry))
     return history

@@ -142,9 +142,13 @@ def advance(previous: dict[str, dict[str, Any]], first_ready: bool, decided: dic
     return fields, entries
 
 
-def history_entry(kind: str, field: dict[str, Any]) -> dict[str, Any]:
-    """The history entry recording ``field``'s selected value (with its ``learned_at`` set)."""
-    return {"type": kind, "value": field["value"], "true_from": field["true_from"], "learned_at": field["learned_at"],
+def history_entry(kind: str, field: dict[str, Any], learned_at: str) -> dict[str, Any]:
+    """The history entry recording ``field``'s selected value, which the build at ``learned_at`` made selected.
+
+    An entry recording that a value disappeared has no ``true_from`` and no citations, but keeps the time
+    of the build that recorded it.
+    """
+    return {"type": kind, "value": field["value"], "true_from": field["true_from"], "learned_at": learned_at,
             "citations": field["citations"]}
 
 
