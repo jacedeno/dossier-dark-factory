@@ -21,6 +21,7 @@ from typing import Callable, Protocol
 
 from app.candidates import decide_fields
 from app.clock import format_timestamp
+from app.corroboration import add_corroborated_since
 from app.state import BuildRecord, Dossier, HistoryEntry, State
 from app.timeline import INITIAL, PageVersion, advance, feed_entry, history_entry, with_learned_at
 
@@ -101,6 +102,7 @@ def complete_build(state: State, dossier: Dossier, record: BuildRecord, outcome:
     state.feed.extend(feed)
     record.outcome = "ready"
     record.versions = versions
+    add_corroborated_since(dossier, record, fields)
     dossier.fields = fields
     dossier.researched_at = record.time
     dossier.state = dossier.completed_state = "ready"

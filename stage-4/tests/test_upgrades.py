@@ -60,7 +60,8 @@ def test_stage1_upgrade_is_one_ready_build_with_initial_history():
         assert as_of["fields"] == read["fields"] and as_of["spent_units"] == 12
         # imported versions have no true_from, so they hold on no date
         values = client.get("/dossiers/acme.test/values?true_at=2026-03-01", headers=h).json()
-        assert values["fields"]["legal_name"] == {"value": None, "true_from": None, "citations": []}
+        assert values["fields"]["legal_name"] == {"value": None, "true_from": None, "citations": [],
+                                                    "origins": [], "corroborated": False, "corroborated_since": None}
 
 
 def test_stage2_upgrade_then_first_build_compares_with_the_imported_values():

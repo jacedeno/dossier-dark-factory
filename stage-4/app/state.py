@@ -59,6 +59,8 @@ class BuildRecord:
     outcome: str | None = None  # None while running, then "ready" or "failed"
     units: int = 0
     versions: list[PageVersion] = field(default_factory=list)
+    # The fields its candidates select, computed on first use (app.corroboration); never stored.
+    decided: dict[str, dict[str, Any]] | None = field(default=None, repr=False, compare=False)
 
     @property
     def ready(self) -> bool:

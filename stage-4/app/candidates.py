@@ -85,7 +85,37 @@ def rank_key(candidate: Candidate) -> tuple[Any, ...]:
 
 def unknown_field() -> dict[str, Any]:
     return {"value": None, "status": "unknown", "true_from": None, "learned_at": None, "citations": [],
-            "candidates": []}
+            "candidates": [], "origins": [], "corroborated": False, "corroborated_since": None}
+
+
+def origin_keys(member_candidates: list[list[Candidate]]) -> dict[str, Any]:
+    """``origins`` and ``corroborated`` from each member's candidates (stage-4.md "Origins").
+
+    ``corroborated_since`` depends on the dossier's builds and is filled in by :mod:`app.corroboration`.
+    """
+    origins = sorted({c.source for found in member_candidates for c in found})
+    corroborated = bool(member_candidates) and all(len({c.source for c in found}) >= 2 for found in member_candidates)
+    return {"origins": origins, "corroborated": corroborated, "corroborated_since": None}
+
+
+def member_keys(name: str, field: dict[str, Any]) -> list[Any]:
+    """The members of a decided field: its selected value; ``(title, name)`` per executive; each investor name."""
+    value = field["value"]
+    if value is None:
+        return []
+    if name == EXECUTIVES:
+        return [(m["title"], m["name"]) for m in value]
+    if name == INVESTORS:
+        return list(value)
+    return [value]
+
+
+def member_candidates(name: str, key: Any, candidates: list[Candidate]) -> list[Candidate]:
+    """A member's candidates: those with its value (with its title and name for ``executives``)."""
+    if name == EXECUTIVES:
+        title, person = key
+        return [c for c in candidates if c.field == name and c.title == title and same_value(c.value) == person]
+    return [c for c in candidates if c.field == name and same_value(c.value) == key]
 
 
 def _citation(candidate: Candidate) -> dict[str, str]:
@@ -109,6 +139,7 @@ def decide_field(candidates: list[Candidate]) -> dict[str, Any]:
         "learned_at": None,
         "citations": [_citation(c) for c in ranked if same_value(c.value) == selected],
         "candidates": [c.to_json(index == 0) for index, c in enumerate(ranked)],
+        **origin_keys([[c for c in ranked if same_value(c.value) == selected]]),
     }
 
 
@@ -125,6 +156,7 @@ def decide_executives(candidates: list[Candidate]) -> dict[str, Any]:
     citations: list[dict[str, str]] = []
     listed: list[dict[str, Any]] = []
     contested = False
+    groups: list[list[Candidate]] = []
     for title in TITLES:
         ranked = sorted((c for c in candidates if c.title == title), key=rank_key)
         if not ranked:
@@ -134,6 +166,7 @@ def decide_executives(candidates: list[Candidate]) -> dict[str, Any]:
         member_dates.append(ranked[0].true_from)
         contested = contested or len({same_value(c.value) for c in ranked}) > 1
         citations.extend(_citation(c) for c in ranked if same_value(c.value) == name)
+        groups.append([c for c in ranked if same_value(c.value) == name])
         listed.extend(c.to_json(index == 0) for index, c in enumerate(ranked))
     if not members:
         return unknown_field()
@@ -144,6 +177,7 @@ def decide_executives(candidates: list[Candidate]) -> dict[str, Any]:
         "learned_at": None,
         "citations": citations,
         "candidates": listed,
+        **origin_keys(groups),
     }
 
 
@@ -184,6 +218,7 @@ def decide_investors(candidates: list[Candidate]) -> dict[str, Any]:
         "learned_at": None,
         "citations": [_citation(c) for name in members for c in by_name[name]],
         "candidates": listed,
+        **origin_keys([by_name[name] for name in members]),
     }
 
 

@@ -75,10 +75,13 @@ def holding_candidates(builds: Iterable[Iterable[PageVersion]], true_at: str) ->
             for candidate in version.candidates]
 
 
+VALUE_KEYS = ("value", "true_from", "citations", "origins", "corroborated", "corroborated_since")
+
+
 def value_fields(candidates: list[Candidate]) -> dict[str, dict[str, Any]]:
-    """Each field's value, ``true_from`` and citations chosen from ``candidates`` by the selection rule."""
-    return {name: {"value": field["value"], "true_from": field["true_from"], "citations": field["citations"]}
-            for name, field in decide_fields(candidates).items()}
+    """Each field's value, ``true_from``, citations, ``origins`` and ``corroborated`` chosen from ``candidates``
+    by the selection rule (``corroborated_since`` left null: it depends on the builds, D-87)."""
+    return {name: {key: field[key] for key in VALUE_KEYS} for name, field in decide_fields(candidates).items()}
 
 
 # --- history typing (D-64) -------------------------------------------------------------------------------

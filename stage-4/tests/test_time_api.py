@@ -182,8 +182,9 @@ def test_values_follow_page_versions(client, builds):
     body = values(f"true_at=2025-06-01&as_of={T1}").json()
     assert body["domain"] == DOMAIN and body["true_at"] == "2025-06-01" and body["as_of"] == T1
     assert body["fields"]["ceo"] == {"value": "Dana Ruiz", "true_from": "2021-04-01", "citations": [
-        {"url": TEAM, "excerpt": "Acme Robotics ceo Dana Ruiz.", "provider": "nimble"}]}
-    assert body["fields"]["hq_city"] == {"value": None, "true_from": None, "citations": []}
+        {"url": TEAM, "excerpt": "Acme Robotics ceo Dana Ruiz.", "provider": "nimble"}],
+        "origins": ["acme-robotics.test"], "corroborated": False, "corroborated_since": None}
+    assert body["fields"]["hq_city"] == {"value": None, "true_from": None, "citations": [], "origins": [], "corroborated": False, "corroborated_since": None}
     assert list(body["fields"]) == ["legal_name", "hq_city", "ceo", "founded_year", "headcount_range",
                                     "funding_total", "executives", "investors"]
     assert values("true_at=2026-03-20").json()["fields"]["ceo"]["value"] == "Lee Park"  # as_of: now

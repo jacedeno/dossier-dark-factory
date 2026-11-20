@@ -211,7 +211,7 @@ def test_unknown_field_and_seven_fields():
     assert list(fields) == ["legal_name", "hq_city", "ceo", "founded_year", "headcount_range", "funding_total",
                             "executives", "investors"]
     assert fields["hq_city"] == {"value": None, "status": "unknown", "true_from": None, "learned_at": None,
-                                 "citations": [], "candidates": []}
+                                 "citations": [], "candidates": [], "origins": [], "corroborated": False, "corroborated_since": None}
     assert fields["ceo"]["status"] == "known"
 
 

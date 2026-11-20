@@ -26,6 +26,7 @@ from typing import Any
 
 from app import codec
 from app.candidates import Candidate, decide_fields
+from app.corroboration import add_corroborated_since
 from app.domains import normalise_domain
 from app.http import ApiError, validation
 from app.pages import KINDS, parse_date, parse_published
@@ -207,6 +208,7 @@ def _upgraded_dossier(entry: dict[str, Any], schema: int, domain: str, state: st
         if field["value"] is not None:
             field["learned_at"] = researched_at
             dossier.history[name].append(HistoryEntry(record.number, history_entry(INITIAL, field, researched_at)))
+    add_corroborated_since(dossier, record, dossier.fields)
     return dossier
 
 
@@ -293,6 +295,7 @@ def _v3_dossier(entry: dict[str, Any], domain: str, state: str) -> Dossier:
             if field["value"] is not None:
                 _require(bool(history[name]), f"field {name} with a value must have a history")
                 field["learned_at"] = history[name][-1].entry["learned_at"]
+        add_corroborated_since(dossier, ready[-1], dossier.fields)
     return dossier
 
 
