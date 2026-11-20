@@ -96,11 +96,109 @@ has its header and names nothing from a given problem's vocabulary; `factory-new
   that owns them, so the history shows who did what and every code commit traces to a work order.
 - **One check run at a time.** Parallel container checks overload a workstation and time out.
 
+- **One room and one dispatch per increment** (`factory-seats room`, then `factory-dispatch`). The
+  seats, team and mandates stay the same; each room holds exactly one increment. Cost: the owner
+  posts one dispatch per increment instead of one for the whole job. In return a usage limit or an
+  interruption costs at most one increment, and each room reads on its own.
+- **A sign-in probe before every dispatch.** `factory-dispatch` makes one tiny model call first and
+  refuses if it fails, because a seat whose sign-in has expired drops the dispatch with its failed
+  turn.
+
 ## Measured
 
-To be filled from `factory-report` after the submitted run: delivery time per increment and in
-total, model spend per seat, commits per seat, deliveries and rejections per increment.
+Submitted run `dossier-dark-factory`, Dossier track, 2026-11-19. Three seats, Claude Code,
+`claude-opus-5-5`, effort high. One room and one dispatch per stage. Each dispatch was posted at the
+start of a fresh 5-hour usage window, except stage 2.
+
+**Time.** Measured as the judges do: first to last seat message in the room.
+
+| Stage | Delivery time | Deliveries | Rejections | Seat text messages | Commits |
+|---|---|---|---|---|---|
+| 1 | 52 min | 2 | 1 | 39 | 24 |
+| 2 | 152 min | 1 | 0 | 27 | 25 |
+| 3 | 59 min | 1 | 0 | 24 | 21 |
+| 4 | 61 min | 1 | 0 | 22 | 20 |
+| **Total** | **324 min** | 5 | 1 | 112 | 90 (seats) |
+
+About 90 of stage 2's minutes are a pause: every seat hit the account's 5-hour usage limit. They
+were restarted after the reset, and Band redelivered the dropped messages, so nobody resent
+anything. Without the pause the four stages took about 3 h 54 min. Commits per stage are the seat
+commits up to and including that stage's freeze commit.
+
+**Model spend.** Band's per-room estimate at list prices, for the agent sessions of the room.
+
+| Seat | Stage 1 | Stage 2 | Stage 3 | Stage 4 | Total |
+|---|---|---|---|---|---|
+| coordinator | $3.89 | $4.56 | $3.01 | $2.65 | $14.11 |
+| implementer | $13.33 | $13.63 | $13.64 | $14.04 | $54.64 |
+| reviewer | $9.90 | $9.12 | $10.86 | $11.77 | $41.65 |
+| **Total** | $27.13 | $27.31 | $27.51 | $28.46 | **$110.41** |
+
+Tokens are almost all cache reads, about 69-74 M per room. The seats ran on a Claude subscription,
+so the dollars are list-price equivalents, not money spent. The implementer costs most, and the
+reviewer comes close: in this factory review is not a cheap afterthought.
+
+**Work split.** Commits: implementer 44, coordinator 24, reviewer 22. Every seat mentions every
+other seat in every room. The owner's only messages are the four dispatches.
+
+**Research cost** (the band's own measurement, reviewer's oracle). The brief fixes a workload, and
+the reviewer reruns it every increment. Stage 4 workload: 12 sample companies, a build and a
+refresh one day later.
+
+| Path | Units | Correct fields | Units per correct field | Max build |
+|---|---|---|---|---|
+| Page render (primary) | 1740 | 178 / 192 | 9.775 | 80 |
+| Browser sessions available | 1238 | 192 / 192 | 6.448 | 60 |
+
+Each stage had a larger workload, and per correct field it still went down: 13.182 → 11.286 →
+9.775 on the render path, 8.444 → 7.357 → 6.448 with browser sessions. The 14 render-path misses are
+pages the 80-unit allowance does not reach. None of them is a wrong value.
+
+**Bad work it caught** (from the verdicts and outcomes in `review/` and `plan/`):
+
+- Stage 1, first delivery `98a5027`: the provided checks passed 122/122, yet the reviewer rejected
+  it. A build took 13.5 s under a permanent rate limit, against a 10 s bound, and it cited search
+  snippets that could be truncated. Two work orders fixed both. The second delivery was accepted
+  with the build at 7.8 s.
+- Stage 2: the brief had fixed an export version that contradicted the stage-1 specification; it
+  was caught during the stage, the export fixed (`414083c`) and the brief corrected by a numbered
+  decision (D-60).
+- Measured choices replaced guesses. In stage 2 a stop rule was dropped on the browser path,
+  because it lost 5 required fields to save 85 units. In stage 4 an extra search was measured
+  (+11 units, one field fewer) and withdrawn.
 
 ## What we tried that failed
 
-To be filled: what the rehearsals of this factory showed and what was changed because of it.
+Rehearsals of this factory, before the submitted run, and what changed because of each:
+
+1. **One dispatch for the whole job in one room.** A full four-stage rehearsal with three Opus
+   seats hit the 5-hour usage limit in the middle of the last stage. The builder's turn failed, the
+   message waiting for it was dropped, and no seat had anything left to wake it. Restarting the room
+   took an owner message, which counts as steering. Changed to one room and one dispatch per
+   increment, each posted at the start of a fresh usage window. In the submitted run stage 2 was
+   still started inside a window and paused for 90 minutes. Stages 3 and 4 then waited for a fresh
+   window and ran without a pause.
+2. **An expired harness sign-in lost the first dispatch.** After the seats were restarted the owner
+   resent it, but the restart had already redelivered the dropped message, so it arrived twice and
+   Band logged the copy as steering. Changed: `factory-dispatch` probes the sign-in first, and the
+   rule is never to resend after a restart.
+3. **The coordinator acknowledged the dispatch to the owner.** That is an owner exchange the job
+   does not need. The mandate now keeps the coordinator silent to the owner until its final report.
+4. **Seats left 13 test containers running for two days.** The dispatch now requires every
+   container, network and image to carry a `<run>-<seat>-` prefix and be removed afterwards, and the
+   reviewer checks that none are left.
+5. **A copied-forward folder still described the previous increment.** A rehearsal's last folder
+   said "stage 1" in its `RUN.md` and image tag. Stale documents are now an explicit rejection
+   reason, and the dispatch tells the implementer to update every document in the copy.
+6. **Band's usage view did not attribute spend** to agents made with `band agent create`.
+   `factory-report` reads the seats' own transcripts for tokens, and also prints Band's per-room
+   estimate, which is the spend table above.
+
+Still open after the submitted run:
+
+- **The live `runway.com` dossier came out thin.** It found 4 of 8 fields, contested 1 and left 3
+  unknown. The guide's procedure gives the browser provider a placeholder key. With that key the
+  service plans its first build for the browser path, the browser call is refused, and the 80 units
+  go on searches without reading the original pages. The band had recorded this as a known gap
+  (stage-4 outcome, O-2), measured only against the mock. The factory has no stage that runs the
+  live procedure itself, which would have made the band fix it.

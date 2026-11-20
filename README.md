@@ -1,10 +1,62 @@
-# Result repository
+# Dossier, built by a three-seat dark factory
 
-To be written by the owner before submission: team, track, and how to read this repository.
+Entry for the BAND x HackerSquad Dark Factory Buildathon, **Dossier** track.
+Owner: Jose Cedeno (one person; the band is three Claude Code seats in Band Desktop).
 
-- `FACTORY.md` — the factory that produced this repository.
-- `mandates/` — one mandate per seat.
-- `factory/` — the seat tooling, team guidelines and commit hook the band ran with.
-- `plan/`, `review/` — the coordinator's and the reviewer's committed work.
-- increment folders — the service, one complete buildable folder per increment.
-- `room.json` — the room, downloaded from Band unchanged.
+**Result: all four stages reached**, each accepted by the band's own reviewer and frozen before the
+next was opened. On a fresh clone the organizer's harness (`--mode isolated`) passes stages 1-4,
+`highest contiguous stage: 4`.
+
+## How the run went
+
+The owner's only input was one dispatch per stage, each posted to a fresh room for that stage
+(`room-1.json` … `room-4.json`). No seat asked the owner anything; the coordinator's owner messages
+are its final reports.
+
+| Stage | Room | Delivery time | Reviewer verdicts | Accepted | Research cost, primary path |
+|---|---|---|---|---|---|
+| 1 | `room-1.json` | 52 min | REJECT `98a5027`, ACCEPT `9ac966a` | `9ac966a` | 3.931 units per correct field |
+| 2 | `room-2.json` | 152 min (about 90 min of it a usage-limit pause) | ACCEPT `30e0c3e` | `30e0c3e` | 13.182 |
+| 3 | `room-3.json` | 59 min | ACCEPT `668eeb9` | `668eeb9` | 11.286 |
+| 4 | `room-4.json` | 61 min | ACCEPT `1930031` | `1930031` | **9.775** (6.448 with browser sessions) |
+
+Delivery time is the first to the last seat message in the room. Stage costs use each stage's own
+workload and are not comparable across stages; stage 4's figure is on two rounds of the 12 sample
+companies (178/192 fields correct, no build above 80 units). Detail: `FACTORY.md`, section
+"Measured".
+
+## How to read this repository
+
+| Path | What it is | Written by |
+|---|---|---|
+| `FACTORY.md` | The factory: seats, setup, how it works, how it catches bad work, measured cost, what failed | owner |
+| `mandates/` | One mandate per seat, named as the room shows it, starting with harness, model and effort | owner |
+| `factory/` | Seat tooling, team guidelines and the commit hook the band ran with | owner |
+| `plan/stage-N/` | Briefs, work orders, numbered decisions, outcome of each stage; `plan/frozen` | coordinator |
+| `review/stage-N/` | Requirement ledgers, probes, cost runs and verdicts | reviewer |
+| `stage-1/` … `stage-4/` | One complete, buildable service per stage (`Dockerfile`, `RUN.md`, source, tests) | implementer |
+| `room-1.json` … `room-4.json` | The four rooms, downloaded from Band unchanged | Band |
+| `dossier-runway.com.json` | `GET /dossiers/runway.com` from `stage-4/`, built against the live web with Nimble | the service |
+
+Good places to start:
+
+- A stage end to end: `plan/stage-4/brief.md`, then `plan/stage-4/outcome.md`, then
+  `review/stage-4/`.
+- A real rejection: `review/stage-1/verdict-98a5027.md` and the fixes that followed (WO-8, WO-9).
+- Measured choices: the "Rejected or withdrawn on the way" section of each `plan/stage-N/outcome.md`.
+- Who did what: `git log --format='%an %s'`. Every commit under `stage-N/` is the implementer's, and
+  the commit hook (`factory/hooks/pre-commit`) refuses anyone else there.
+
+## Run a stage
+
+Each folder builds and starts on its own from a clean container: follow its `RUN.md` (for example
+`stage-4/RUN.md`, which also shows how to run it against the challenge's local mock web).
+
+## The live runway.com dossier
+
+Made with the procedure in the participant guide on `stage-4/` (Nimble key, the other providers
+given placeholder keys): `ready` in 171 s, 80 units. It found the legal name, city, founding year
+and CTO, contested the funding total, and left the CEO, headcount and investors unknown. Its log shows
+why it came out thin: the placeholder Kernel key makes the first build plan the browser path, the
+browser call is refused, and the 80-unit allowance goes on searches without reading the original
+pages (stage-4 known gap O-2). The file is saved verbatim, as the guide requires.
