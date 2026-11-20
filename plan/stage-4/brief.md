@@ -299,4 +299,11 @@ testable without the mock and can start right after WO-1.
 
 ## 6. Rulings
 
-(none yet)
+- **D-98 (implementer R-1, an original that later turns out to be an evidence page).** Option (a): read
+  it in browser text when it later qualifies as an evidence page in the same build, even though a plain
+  extract already fetched it for its header block. D-73's "never read the same URL twice" means two
+  browser-text reads; a D-83 lineage fetch is not one, and skipping would lose candidates the
+  specification requires (every evidence page's supported values). The reverse case stays as built: a
+  queued unread evidence page needed as an original is read once in browser text and is its own original.
+  The implementer reports how often (a) happens on the §4 workload (units it costs). Reason: correct
+  fields outrank one unit; the case is rare and measurable.
