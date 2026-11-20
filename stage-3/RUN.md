@@ -52,9 +52,19 @@ docker build -t dossier-stage-3 . && docker run --rm --network dossier -p 8080:8
   -e BROWSERBASE_API_KEY=local -e BROWSERBASE_BASE_URL=http://web:8080/browserbase dossier-stage-3
 ```
 
+## State and restarts
+
+The state (accounts, tokens, dossiers with every build, history and the change feed, idempotency
+records and a set clock) is kept in SQLite under `/srv/data` on the container's own filesystem; no
+volume is needed. Every change the service acknowledges is on disk before its response is sent, so the
+container may be stopped abruptly (`docker kill -s KILL <container>`) and started again
+(`docker start <container>`) and the service answers as before; a build the stop interrupted ends
+`failed` with the units it had spent. A new container starts empty. To restart a container after a
+stop, run it without `--rm` (with `--rm`, Docker removes the container, and its state, when it stops).
+
 ## Unit tests
 
 ```sh
 python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt pytest httpx
-.venv/bin/python -m pytest tests
+.venv/bin/python -m pytest tests  # each test keeps its state in a temporary directory
 ```
