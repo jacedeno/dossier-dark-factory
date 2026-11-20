@@ -4,6 +4,8 @@ researched_at with initial history; a stage-3 export round-trips builds, history
 from __future__ import annotations
 
 import copy
+import json
+from pathlib import Path
 
 from starlette.testclient import TestClient
 
@@ -120,3 +122,68 @@ def test_stage3_round_trip_answers_as_the_exporting_service():
         assert destination.post("/_test/import", json=exported).status_code == 204
         assert {p: destination.get(p, headers=h).json() for p in paths} == before
         assert destination.get("/_test/export").json() == exported
+
+
+# --- a real export of the frozen stage-3 service (stage-4.md "Upgrades"; D-95) --------------------------------
+
+STAGE3 = json.loads((Path(__file__).parent / "fixtures" / "stage3_export.json").read_text())
+NEW_FIELD_KEYS = ("origins", "corroborated", "corroborated_since")
+
+
+def without_stage4_keys(body):
+    """A stage-4 read with what stage 4 adds taken out: the new field keys, candidates' origins, investors."""
+    if isinstance(body, dict):
+        return {k: without_stage4_keys(v) for k, v in body.items()
+                if k not in (*NEW_FIELD_KEYS, "origin", "investors")}
+    if isinstance(body, list):
+        return [without_stage4_keys(v) for v in body]
+    return body
+
+
+def test_stage3_export_answers_as_the_stage3_service_with_the_new_keys():
+    builds = Builds()
+    with TestClient(build_app(builds)) as client:
+        client.post("/_test/reset", json={**FIXTURE, "now": "2026-05-02T09:00:00+00:00"})
+        assert client.post("/_test/import", json=STAGE3["export"]).status_code == 204
+        h = login(client)
+        for path, before in STAGE3["reads"].items():
+            after = client.get(path, headers=h).json()
+            assert without_stage4_keys(after) == before, path
+        read = client.get(f"/dossiers/{DOMAIN}", headers=h).json()
+        assert read["fields"]["investors"]["status"] == "unknown" and read["fields"]["investors"]["candidates"] == []
+        assert read["fields"]["ceo"]["candidates"][0]["origin"] == "acme-robotics.test"  # the host of its URL
+        assert read["fields"]["ceo"]["corroborated_since"] is None  # Lee Park became selected in the last build
+        as_of = client.get(f"/dossiers/{DOMAIN}?as_of={T1}", headers=h).json()["fields"]["ceo"]
+        # Dana Ruiz: the team page in the first build and the registry page in the second
+        assert as_of["value"] == "Dana Ruiz" and as_of["corroborated_since"] == T1
+        assert as_of["origins"] == ["registry.test"] and as_of["corroborated"] is False
+        values = client.get(f"/dossiers/{DOMAIN}/values?true_at=2025-06-01&as_of={T1}", headers=h).json()
+        assert values["fields"]["ceo"]["corroborated_since"] == T1
+        assert values["fields"]["investors"] == {"value": None, "true_from": None, "citations": [], "origins": [],
+                                                 "corroborated": False, "corroborated_since": None}
+        history = client.get(f"/dossiers/{DOMAIN}/history", headers=h).json()["fields"]
+        assert history["investors"] == []
+        # the first ready build with an investors value adds a change
+        builds.script.append([page("https://registry.test/acme", "2024-01-01", ("investors", "Northwind Ventures"),
+                                   kind="filing")])
+        client.post(f"/dossiers/{DOMAIN}/refresh", headers={**h, "Idempotency-Key": "inv"})
+        for _ in range(200):
+            if client.get(f"/dossiers/{DOMAIN}", headers=h).json()["state"] != "building":
+                break
+        history = client.get(f"/dossiers/{DOMAIN}/history", headers=h).json()["fields"]
+        assert [e["type"] for e in history["investors"]] == ["change"]
+        changes = client.get("/changes", headers=h).json()["changes"]
+        assert changes[-1]["field"] == "investors" and changes[-1]["to"] == ["Northwind Ventures"]
+        # a stage-4 round trip changes nothing
+        exported = client.get("/_test/export").json()
+        assert exported["state"]["schema"] == 4
+        assert client.post("/_test/import", json=exported).status_code == 204
+        assert client.get("/_test/export").json() == exported
+
+
+def test_stage3_export_with_investors_is_invalid():
+    broken = copy.deepcopy(STAGE3["export"])
+    broken["state"]["dossiers"][0]["history"]["investors"] = []
+    with TestClient(build_app(Builds())) as client:
+        client.post("/_test/reset", json=FIXTURE)
+        assert client.post("/_test/import", json=broken).status_code == 422

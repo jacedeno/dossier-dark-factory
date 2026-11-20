@@ -17,7 +17,7 @@ def candidate_json(c: Candidate) -> dict[str, Any]:
     head: dict[str, Any] = {"title": c.title} if c.title is not None else {}
     return {"field": c.field, **head, "value": c.value, "url": c.url, "excerpt": c.excerpt, "provider": c.provider,
             "kind": c.kind, "published_at": c.published_at, "retrieved_at": c.retrieved_at,
-            "true_from": c.true_from, "learned_at": c.learned_at, "origin": c.origin}
+            "true_from": c.true_from, "learned_at": c.learned_at, "origin": c.source}
 
 
 def candidate_from_json(raw: dict[str, Any]) -> Candidate:

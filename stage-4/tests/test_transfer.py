@@ -37,7 +37,7 @@ def test_round_trip_keeps_tokens_dossiers_and_replays(researcher):
         assert exported.status_code == 200
         document = exported.json()
         assert document["track"] == "dossier" and document["format_version"] == 1
-        assert document["state"]["schema"] == 3
+        assert document["state"]["schema"] == 4
 
         destination.post("/_test/reset", json={"now": "2027-01-01T00:00:00+00:00", "users": []})
         destination.post("/_test/clock", json={"now": "2027-02-01T00:00:00+00:00"})
@@ -96,7 +96,7 @@ def first_candidate(document):
         lambda d: d.pop("track"),
         lambda d: d.update(track="other"),
         lambda d: d.update(format_version=2),
-        lambda d: d["state"].update(schema=4),
+        lambda d: d["state"].update(schema=5),
         lambda d: first_candidate(d).update(kind="blog"),
         lambda d: first_candidate(d).update(value=7),
         lambda d: first_candidate(d).update(published_at="soon"),
@@ -238,3 +238,49 @@ def test_contested_field_round_trips_with_candidates(researcher):
         assert [c["selected"] for c in ceo["candidates"]] == [True, False]
         assert ceo["citations"] == [{"url": "https://acme.test/about", "excerpt": "Acme CEO Dana Ruiz.",
                                      "provider": "kernel"}]
+
+
+def batch_export(researcher):
+    with make_client(researcher) as client:
+        client.post("/_test/reset", json=FIXTURE)
+        h = {"Authorization": f"Bearer {login(client)}"}
+        client.post("/batches", json={"domains": ["a.test", "b.test"], "budget_units": 50},
+                    headers={**h, "Idempotency-Key": "b"})
+        for _ in range(200):
+            if client.get("/batches/b_1", headers=h).json()["state"] == "done":
+                break
+        return client.get("/_test/export").json(), client.get("/batches/b_1", headers=h).json()
+
+
+def test_batches_round_trip_and_ids_are_never_reused(researcher):
+    exported, batch = batch_export(researcher)
+    assert exported["state"]["batch_seq"] == 1 and len(exported["state"]["batches"]) == 1
+    with make_client(ScriptedResearcher()) as client:
+        client.post("/_test/reset", json=FIXTURE)
+        h = {"Authorization": f"Bearer {login(client)}"}
+        for key in ("x", "y"):  # this service's counter reaches 2
+            client.post("/batches", json={"domains": [f"{key}.test"], "budget_units": 5},
+                        headers={**h, "Idempotency-Key": key})
+        assert client.post("/_test/import", json=exported).status_code == 204
+        assert client.get("/batches/b_1", headers=h).json() == batch
+        assert client.get("/_test/export").json()["state"]["batches"] == exported["state"]["batches"]
+        created = client.post("/batches", json={"domains": ["z.test"], "budget_units": 5},
+                              headers={**h, "Idempotency-Key": "z"}).json()
+        assert created["batch_id"] == "b_3"
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda s: s["batches"][0].update(id="batch-1"),
+    lambda s: s["batches"][0].update(user_id="u_nobody"),
+    lambda s: s["batches"][0].update(budget_units=0),
+    lambda s: s["batches"][0].update(domains=["missing.test"]),
+    lambda s: s["batches"][0].update(builds=[["a.test", 9]]),
+    lambda s: s.update(batch_seq=0),
+    lambda s: s.pop("batches"),
+])
+def test_invalid_batches_are_422(researcher, mutate):
+    exported, _ = batch_export(researcher)
+    mutate(exported["state"])
+    with make_client(ScriptedResearcher()) as client:
+        client.post("/_test/reset", json=FIXTURE)
+        assert client.post("/_test/import", json=exported).status_code == 422
