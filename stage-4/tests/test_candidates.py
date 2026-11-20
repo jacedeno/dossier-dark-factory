@@ -64,11 +64,11 @@ def test_header_kind_and_published():
 
 
 @pytest.mark.parametrize("text", [
-    "Registrant: wire.test\n\nProse.",           # no Kind line
+    "Effective: 2026-01-01\n\nProse.",          # no Kind line
     "Kind: blog\n\nProse.",                      # not a listed kind
     "Kind: News\n\nProse.",                      # listed kinds are exact
     "Prose first.\nKind: news\n\nMore prose.",   # no header at all
-    "Registrant: x.test\n\nKind: news",          # a Kind line in the prose is not a header line
+    "Effective: 2026-01-01\n\nKind: news",      # a Kind line in the prose is not a header line
 ])
 def test_kind_falls_back_by_host(text):
     assert page_meta(text, "https://wire.test/a", DOMAIN).kind == "aggregator"

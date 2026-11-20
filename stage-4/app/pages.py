@@ -1,6 +1,6 @@
 """What a page's header says about it: its kind, its publication time and the date from which it says its
-values hold (stage-2.md "Page kind and publication time", stage-3.md "Two times per value"; decisions D-34
-to D-36, D-61).
+values hold (stage-2.md "Page kind and publication time", stage-3.md "Two times per value", stage-4.md "Own
+pages"; decisions D-34 to D-36, D-61, D-81).
 
 A pure module: no I/O, no state.
 """
@@ -14,6 +14,7 @@ from decimal import Decimal
 from urllib.parse import urlsplit
 
 from app.domains import normalise_host
+from app.lineage import company_kind, header_value, is_lookalike, parse_lineage
 from app.support import split_page
 
 KINDS = ("own", "filing", "news", "aggregator")
@@ -86,15 +87,6 @@ def utc_date(published: Published) -> str:
     return moment.date().isoformat()
 
 
-def header_value(header_lines: list[str], name: str) -> str | None:
-    """The value of the first header line called ``name``, without surrounding whitespace (D-34)."""
-    for line in header_lines:
-        line_name, _, value = line.partition(":")
-        if line_name == name:
-            return value.strip()
-    return None
-
-
 def fallback_kind(url: str, domain: str) -> str:
     """``own`` when the URL's host, normalised as a domain is, is the company's domain; else ``aggregator`` (D-36)."""
     try:
@@ -106,9 +98,10 @@ def fallback_kind(url: str, domain: str) -> str:
 
 @dataclass(frozen=True)
 class PageMeta:
-    kind: str
+    kind: str  # for the company (D-81)
     published: Published | None
     true_from: str | None  # YYYY-MM-DD
+    lookalike: bool = False
 
 
 def page_true_from(header: list[str], published: Published | None) -> str | None:
@@ -120,11 +113,17 @@ def page_true_from(header: list[str], published: Published | None) -> str | None
 
 
 def page_meta(text: str, url: str, domain: str) -> PageMeta:
-    """The kind, publication time and ``true_from`` a page's text gives it, for the company with this
-    normalised domain."""
+    """The kind, publication time, ``true_from`` and lookalike flag a page's text gives it, for the company with
+    this normalised domain.
+
+    The kind is the stage-2 kind (stated, else from the host, D-36), then ``own`` only when the page's
+    registrant is the company's domain (stage-4.md "Own pages", D-81).
+    """
     header, _ = split_page(text)
-    kind = header_value(header, "Kind")
+    stated = header_value(header, "Kind")
+    lineage = parse_lineage(header, url)
     raw_published = header_value(header, "Published")
     published = parse_published(raw_published) if raw_published is not None else None
-    return PageMeta(kind=kind if kind in KINDS else fallback_kind(url, domain), published=published,
-                    true_from=page_true_from(header, published))
+    stage2_kind = stated if stated in KINDS else fallback_kind(url, domain)
+    return PageMeta(kind=company_kind(stage2_kind, lineage, domain), published=published,
+                    true_from=page_true_from(header, published), lookalike=is_lookalike(lineage, url))
