@@ -65,7 +65,7 @@ def k01(r: Res, out):
     n0 = len(mock.log())
     rr = svc.req("POST", "/dossiers/chronos-kilns.test/refresh", token=token, key=key)
     time.sleep(0.5)
-    r.check("K-01 completed idempotent request replays its response, no new build", (rr.status_code, rr.json()) == first
+    r.check("K-01 completed idempotent request replays its response, no new build", rr.status_code == 200 and rr.json() == first[1]  # stage-1 §7: replay 200, identical body
             and len(mock.log()) == n0, (rr.status_code, rr.text[:200]))
     maxseq = max(c["seq"] for c in before["feed"][1]["changes"])
     epoch(mock, 5)
@@ -116,7 +116,7 @@ def k03(r: Res, out):
             rr.status_code == 202 and st == 200 and d.get("state") in ("failed", "ready"), (rr.status_code, st, d.get("state") if isinstance(d, dict) else d))
     rr2 = svc.req("POST", "/dossiers", token=token, key=key, json_body={"domain": "boardroom-ink.test"})
     r.check("K-03 replay of the accepted research after the restart answers the original response",
-            rr2.status_code == rr.status_code and rr2.json() == rr.json(), (rr2.status_code, rr2.text[:200]))
+            rr2.status_code == 200 and rr2.json() == rr.json(), (rr2.status_code, rr2.text[:200]))
     exp = svc.req("GET", "/_test/export").json()
     svc.reset(fixture(USERS, now=T(0)))
     rr = svc.req("POST", "/_test/import", json_body=exp)

@@ -616,7 +616,7 @@ def _upgrade(r: Res, out, label, which, folder, port):
         rr = s3.req("POST", "/dossiers", token=t_old, key=kk, json_body={"domain": dmn})
         time.sleep(0.4)
         r.check(f"{label} {dmn} completed idempotent request replays the original response",
-                rr.status_code == code and rr.json() == body and len(mock.log()) == n0, (rr.status_code, rr.text[:200]))
+                rr.status_code == 200 and rr.json() == body and len(mock.log()) == n0, (rr.status_code, rr.text[:200]))
     nr_ra = olds["never-ready.test"].get("researched_at")
     if nr_ra is None:
         st, a = get(s3, t_old, f"/dossiers/never-ready.test?as_of={q('2027-01-01T00:00:00+00:00')}")
