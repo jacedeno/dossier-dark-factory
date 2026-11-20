@@ -10,6 +10,8 @@ A pure module: no I/O, no state. The entry points are
 - :func:`supported_executives` -- for one excerpt and one company, the person each executive title
   is supported with, if any (stage-3.md "Executives": each title is a field with the format and
   normalisation of ``ceo`` and its own statement phrases);
+- :func:`supported_investors` -- for one excerpt and one company, every investor name it supports
+  (stage-4.md "Investors", D-84);
 - :func:`supports` -- whether an excerpt supports one value for one field.
 """
 
@@ -22,7 +24,8 @@ from typing import Union
 
 FIELDS = ("legal_name", "hq_city", "ceo", "founded_year", "headcount_range", "funding_total")
 EXECUTIVES = "executives"
-ALL_FIELDS = (*FIELDS, EXECUTIVES)  # every field a dossier lists, in the order responses list them
+INVESTORS = "investors"
+ALL_FIELDS = (*FIELDS, EXECUTIVES, INVESTORS)  # every field a dossier lists, in the order responses list them
 TITLES = ("cfo", "coo", "cto")  # the executives' titles, in the order the field lists its members
 
 Value = Union[str, int]
@@ -45,6 +48,11 @@ TITLE_PHRASES: dict[str, tuple[str, ...]] = {
     "coo": ("chief operating officer", "COO"),
     "cto": ("chief technology officer", "CTO"),
 }
+
+INVESTOR_PHRASES = ("investor", "investors", "led by", "backed by", "participated")
+# An investor name's last word is one of these, exactly as written (stage-4.md "Investors").
+INVESTOR_SUFFIXES = ("Ventures", "Capital", "Partners", "Fund", "Investments", "Holdings", "Equity")
+LEAD_PHRASES = ("led by", "backed by")  # in an excerpt with an amount, the run after one is a name
 
 NEGATING_PHRASES = ("in talks to", "plans to", "planning to", "wants to", "expects to", "hopes to", "aims to",
                     "seeking", "could", "would", "might", "reportedly", "rumoured", "former", "formerly",
@@ -183,6 +191,7 @@ def _phrase_pattern(phrases: tuple[str, ...]) -> re.Pattern[str]:
 
 _STATEMENT_PATTERNS = {field: _phrase_pattern(phrases) for field, phrases in STATEMENT_PHRASES.items()}
 _TITLE_PATTERNS = {title: _phrase_pattern(phrases) for title, phrases in TITLE_PHRASES.items()}
+_INVESTOR_PATTERN = _phrase_pattern(INVESTOR_PHRASES)
 _NEGATING_PATTERN = _phrase_pattern(NEGATING_PHRASES)
 
 
@@ -385,24 +394,58 @@ def _hq_city_values(text: str) -> list[Value]:
     return values
 
 
-def _person_values(text: str, domain: str, phrases: re.Pattern[str]) -> list[Value]:
-    """Persons' names in the ``ceo`` format, with ``phrases`` (the field's statement phrases) taken out first."""
+def _capitalised_runs(text: str, separators: list[re.Match[str]]) -> list[list[_Token]]:
+    """The maximal runs of capitalised words joined by single spaces, with ``separators`` taken out first.
+
+    Each separator is blanked, so it ends any run and the words around it are not joined.
+    """
     blanked = list(text)
-    separators = [*_whole_word(company_name(domain), text), *phrases.finditer(text)]
     for match in separators:
         for i in range(match.start(), match.end()):
             blanked[i] = "\x00"
-    tokens = [t for t in _tokens("".join(blanked)) if t.capitalised]
-    values: list[Value] = []
+    runs: list[list[_Token]] = []
     run: list[_Token] = []
-    for token in [*tokens, None]:
-        if token is not None and run and token.start == run[-1].end + 1 and text[run[-1].end] == " ":
+    for token in [t for t in _tokens("".join(blanked)) if t.capitalised]:
+        if run and token.start == run[-1].end + 1 and text[run[-1].end] == " ":
             run.append(token)
             continue
-        if 2 <= len(run) <= 3:
-            values.append(text[run[0].start:run[-1].end])
-        run = [token] if token is not None else []
-    return values
+        if run:
+            runs.append(run)
+        run = [token]
+    if run:
+        runs.append(run)
+    return runs
+
+
+def _person_values(text: str, domain: str, phrases: re.Pattern[str]) -> list[Value]:
+    """Persons' names in the ``ceo`` format, with ``phrases`` (the field's statement phrases) taken out first."""
+    separators = [*_whole_word(company_name(domain), text), *phrases.finditer(text)]
+    return [text[run[0].start:run[-1].end] for run in _capitalised_runs(text, separators) if 2 <= len(run) <= 3]
+
+
+def _investor_values(text: str, domain: str) -> list[str]:
+    """The investor names in a statement text (D-84), in order of appearance, each once.
+
+    The company's name and the statement phrases are taken out first. A run of two or more words whose last
+    word is an investor suffix is a name; in a text with an amount, so is the run that starts directly
+    after ``led by`` or ``backed by`` and one space, whatever its length and last word.
+    """
+    phrases = list(_INVESTOR_PATTERN.finditer(text))
+    runs = _capitalised_runs(text, [*_whole_word(company_name(domain), text), *phrases])
+    chosen = {run[0].start: run for run in runs if len(run) >= 2 and run[-1].text in INVESTOR_SUFFIXES}
+    if _amounts(text):
+        by_start = {run[0].start: run for run in runs}
+        for match in phrases:
+            if match.group().lower() in LEAD_PHRASES and text[match.end():match.end() + 1] == " ":
+                run = by_start.get(match.end() + 1)
+                if run is not None:
+                    chosen[run[0].start] = run
+    names: list[str] = []
+    for start in sorted(chosen):
+        name = text[start:chosen[start][-1].end]
+        if name not in names:
+            names.append(name)
+    return names
 
 
 def _founded_year_values(numbers: list[_Number]) -> list[Value]:
@@ -464,6 +507,15 @@ def supported_executives(excerpt: str, domain: str) -> dict[str, str]:
         if names and len(set(names)) == 1:
             result[title] = str(names[0])
     return result
+
+
+def supported_investors(excerpt: str, domain: str) -> list[str]:
+    """Every investor name the excerpt supports (D-84): A.2 items 1 to 4 with the statement phrases of
+    ``investors``, and in place of item 5 every investor name the excerpt contains."""
+    text = _statement_text(excerpt, domain)
+    if text is None or not _INVESTOR_PATTERN.search(text):
+        return []
+    return _investor_values(text, domain)
 
 
 def supported_values(excerpt: str, domain: str) -> dict[str, Value]:

@@ -17,12 +17,13 @@ def candidate_json(c: Candidate) -> dict[str, Any]:
     head: dict[str, Any] = {"title": c.title} if c.title is not None else {}
     return {"field": c.field, **head, "value": c.value, "url": c.url, "excerpt": c.excerpt, "provider": c.provider,
             "kind": c.kind, "published_at": c.published_at, "retrieved_at": c.retrieved_at,
-            "true_from": c.true_from, "learned_at": c.learned_at}
+            "true_from": c.true_from, "learned_at": c.learned_at, "origin": c.origin}
 
 
 def candidate_from_json(raw: dict[str, Any]) -> Candidate:
     return Candidate(raw["field"], raw["value"], raw["url"], raw["excerpt"], raw["provider"], raw["kind"],
-                     raw["published_at"], raw["retrieved_at"], raw["true_from"], raw["learned_at"], raw.get("title"))
+                     raw["published_at"], raw["retrieved_at"], raw["true_from"], raw["learned_at"], raw.get("title"),
+                     raw.get("origin"))
 
 
 def version_json(v: PageVersion) -> dict[str, Any]:

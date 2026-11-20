@@ -1,5 +1,6 @@
 """Candidates and the selection rule (stage-2.md "Candidates", "The selection rule", "Status";
-stage-3.md "Two times per value", "Executives"; decisions D-37 to D-39, D-46, D-61 to D-63).
+stage-3.md "Two times per value", "Executives"; stage-4.md "Origins", "Investors"; decisions D-37 to D-39, D-46,
+D-61 to D-63, D-84, D-85).
 
 A pure module: no I/O, no state. A build turns every page it read into candidates with
 :func:`page_candidates` (and, for a research claim whose page it could not read, :func:`claim_candidate`);
@@ -14,9 +15,10 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Any
 
+from app.lineage import url_host
 from app.pages import fallback_kind, page_meta, parse_published
-from app.support import (EXECUTIVES, FIELDS, TITLES, Value, headcount_range, sentences, split_page,
-                         supported_executives, supported_values)
+from app.support import (EXECUTIVES, FIELDS, INVESTORS, TITLES, Value, headcount_range, sentences, split_page,
+                         supported_executives, supported_investors, supported_values)
 
 MAX_EXCERPT = 500
 # Rank of each kind's authority, highest first; an imported candidate's null kind has aggregator's.
@@ -39,6 +41,12 @@ class Candidate:
     true_from: str | None = None  # YYYY-MM-DD, the page's (D-61)
     learned_at: str | None = None  # the first ready build that gathered the same candidate (D-62)
     title: str | None = None  # executives only: cfo, coo or cto
+    origin: str | None = None  # the origin of its page (stage-4.md "Origins"); None: the host of its URL
+
+    @property
+    def source(self) -> str:
+        """The candidate's origin; one recorded without an origin takes the normalised host of its URL."""
+        return self.origin if self.origin is not None else url_host(self.url)
 
     def key(self) -> tuple[Any, ...]:
         """What makes two candidates "the same" for ``learned_at``: field (and title), value, URL, provider."""
@@ -48,14 +56,15 @@ class Candidate:
         head: dict[str, Any] = {"title": self.title} if self.title is not None else {}
         return {**head, "value": self.value, "url": self.url, "excerpt": self.excerpt, "provider": self.provider,
                 "kind": self.kind, "published_at": self.published_at, "retrieved_at": self.retrieved_at,
-                "true_from": self.true_from, "learned_at": self.learned_at, "selected": selected}
+                "true_from": self.true_from, "learned_at": self.learned_at, "origin": self.source,
+                "selected": selected}
 
     @staticmethod
     def from_json(field: str, entry: dict[str, Any]) -> "Candidate":
         """The candidate a :meth:`to_json` object describes (``selected`` is derived again, so it is dropped)."""
         return Candidate(field, entry["value"], entry["url"], entry["excerpt"], entry["provider"], entry["kind"],
                          entry["published_at"], entry["retrieved_at"], entry.get("true_from"),
-                         entry.get("learned_at"), entry.get("title"))
+                         entry.get("learned_at"), entry.get("title"), entry.get("origin"))
 
 
 def same_value(value: Value) -> Value:
@@ -138,16 +147,57 @@ def decide_executives(candidates: list[Candidate]) -> dict[str, Any]:
     }
 
 
+def is_investor_member(candidates: list[Candidate]) -> bool:
+    """Whether an investor name with these candidates is a member: one has kind ``own`` or ``filing``, or they
+    have two or more distinct origins (stage-4.md "Investors")."""
+    return any(c.kind in ("own", "filing") for c in candidates) or len({c.source for c in candidates}) >= 2
+
+
+def earliest_true_from(candidates: list[Candidate]) -> str | None:
+    """The earliest ``true_from`` that is not null among the candidates, or ``None`` when all are null."""
+    dates = [c.true_from for c in candidates if c.true_from is not None]
+    return min(dates) if dates else None
+
+
+def decide_investors(candidates: list[Candidate]) -> dict[str, Any]:
+    """The ``investors`` field (stage-4.md "Investors", D-85).
+
+    The value is the members' names sorted by code point, or ``None`` with no member (then ``unknown``, its
+    candidates still listed). Candidates are listed in rank order, ``selected`` on every member's;
+    citations are, member by member in the value's order, every candidate with its name in rank order.
+    A member's ``true_from`` is the earliest non-null among its candidates; the field's is the latest
+    member's, ``None`` when any member's is ``None``.
+    """
+    ranked = sorted(candidates, key=rank_key)
+    by_name: dict[str, list[Candidate]] = {}
+    for candidate in ranked:
+        by_name.setdefault(str(same_value(candidate.value)), []).append(candidate)
+    members = sorted(name for name, found in by_name.items() if is_investor_member(found))
+    listed = [c.to_json(str(same_value(c.value)) in members) for c in ranked]
+    if not members:
+        return {**unknown_field(), "candidates": listed}
+    member_dates = [earliest_true_from(by_name[name]) for name in members]
+    return {
+        "value": members,
+        "status": "known",
+        "true_from": None if None in member_dates else max(member_dates),  # type: ignore[type-var]
+        "learned_at": None,
+        "citations": [_citation(c) for name in members for c in by_name[name]],
+        "candidates": listed,
+    }
+
+
 def decide_fields(candidates: list[Candidate]) -> dict[str, dict[str, Any]]:
-    """The seven fields from every candidate of a build (or an import), in the order of ALL_FIELDS."""
+    """The eight fields from every candidate of a build (or an import), in the order of ALL_FIELDS."""
     fields = {name: decide_field([c for c in candidates if c.field == name]) for name in FIELDS}
     fields[EXECUTIVES] = decide_executives([c for c in candidates if c.field == EXECUTIVES])
+    fields[INVESTORS] = decide_investors([c for c in candidates if c.field == INVESTORS])
     return fields
 
 
 def page_candidates(url: str, text: str, domain: str, provider: str, retrieved_at: str) -> list[Candidate]:
-    """Every candidate a page's browser text gives, one per (field, value) and one per (title, name) for
-    ``executives``, excerpt the first supporting sentence.
+    """Every candidate a page's browser text gives, one per (field, value), one per (title, name) for
+    ``executives`` and one per investor name, excerpt the first supporting sentence.
 
     ``provider`` served the text; ``retrieved_at`` is the build's time.
     """
@@ -169,6 +219,8 @@ def page_candidates(url: str, text: str, domain: str, provider: str, retrieved_a
             add(field, None, value, sentence)
         for title, name in supported_executives(sentence, domain).items():
             add(EXECUTIVES, title, name, sentence)
+        for name in supported_investors(sentence, domain):
+            add(INVESTORS, None, name, sentence)
     return list(found.values())
 
 

@@ -209,7 +209,7 @@ def test_same_candidates_same_value_in_any_order():
 def test_unknown_field_and_seven_fields():
     fields = decide_fields([candidate("Dana Ruiz")])
     assert list(fields) == ["legal_name", "hq_city", "ceo", "founded_year", "headcount_range", "funding_total",
-                            "executives"]
+                            "executives", "investors"]
     assert fields["hq_city"] == {"value": None, "status": "unknown", "true_from": None, "learned_at": None,
                                  "citations": [], "candidates": []}
     assert fields["ceo"]["status"] == "known"

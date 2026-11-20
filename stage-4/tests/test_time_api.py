@@ -90,7 +90,7 @@ def test_first_build_initial_then_change_and_correction_in_feed(client, builds):
     assert first["fields"]["legal_name"]["learned_at"] is None
     history = client.get(f"/dossiers/{DOMAIN}/history").json()
     assert list(history["fields"]) == ["legal_name", "hq_city", "ceo", "founded_year", "headcount_range",
-                                       "funding_total", "executives"]
+                                       "funding_total", "executives", "investors"]
     assert history["fields"]["ceo"] == [{"type": "initial", "value": "Dana Ruiz", "true_from": "2021-04-01",
                                          "learned_at": T0, "citations": [
                                              {"url": TEAM, "excerpt": "Acme Robotics ceo Dana Ruiz.",
@@ -185,7 +185,7 @@ def test_values_follow_page_versions(client, builds):
         {"url": TEAM, "excerpt": "Acme Robotics ceo Dana Ruiz.", "provider": "nimble"}]}
     assert body["fields"]["hq_city"] == {"value": None, "true_from": None, "citations": []}
     assert list(body["fields"]) == ["legal_name", "hq_city", "ceo", "founded_year", "headcount_range",
-                                    "funding_total", "executives"]
+                                    "funding_total", "executives", "investors"]
     assert values("true_at=2026-03-20").json()["fields"]["ceo"]["value"] == "Lee Park"  # as_of: now
     assert values("true_at=2026-03-20").json()["as_of"] == T1
     assert values("true_at=2026-03-20&as_of=2026-03-31T00:00:00Z").json()["fields"]["ceo"]["value"] == "Dana Ruiz"

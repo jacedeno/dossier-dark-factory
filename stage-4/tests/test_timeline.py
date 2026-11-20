@@ -253,4 +253,4 @@ def test_value_fields_choose_by_the_selection_rule():
     assert [c["url"] for c in fields["ceo"]["citations"]] == ["https://acme-robotics.test/team"]
     assert fields["hq_city"] == {"value": None, "true_from": None, "citations": []}
     assert list(fields) == ["legal_name", "hq_city", "ceo", "founded_year", "headcount_range", "funding_total",
-                            "executives"]
+                            "executives", "investors"]

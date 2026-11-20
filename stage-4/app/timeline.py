@@ -1,6 +1,6 @@
 """Change over time: page versions, what held on a date, and how a build's new values enter the history
-(stage-3.md "Two times per value", "Changes and corrections", "GET /dossiers/{domain}/values"; decisions
-D-62, D-64, D-66).
+(stage-3.md "Two times per value", "Changes and corrections", "GET /dossiers/{domain}/values"; stage-4.md
+"Investors"; decisions D-62, D-64, D-66, D-85).
 
 A pure module: no I/O, no state. The entry points are
 
@@ -17,7 +17,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Iterable
 
 from app.candidates import Candidate, decide_fields
-from app.support import ALL_FIELDS, EXECUTIVES, TITLES
+from app.support import ALL_FIELDS, EXECUTIVES, INVESTORS, TITLES
 
 INITIAL, CHANGE, CORRECTION = "initial", "change", "correction"
 
@@ -115,6 +115,32 @@ def executives_entry_type(old: dict[str, Any], new: dict[str, Any]) -> str | Non
     return CORRECTION if all(counts_as_correction(t) for t in differing) else CHANGE
 
 
+def member_true_from(field: dict[str, Any], name: str) -> str | None:
+    """An ``investors`` name's ``true_from``: the earliest non-null among the field's candidates with that name."""
+    dates = [c["true_from"] for c in field["candidates"] if c["value"] == name and c["true_from"] is not None]
+    return min(dates) if dates else None
+
+
+def investors_entry_type(old: dict[str, Any], new: dict[str, Any]) -> str | None:
+    """``change``, ``correction`` or ``None`` for ``investors``, typed by name (stage-4.md "Investors", D-85).
+
+    A name in the new value and not the earlier one counts as a correction when its ``true_from`` and the
+    earlier value's are both set and its own is on or before the earlier value's; a name only in the earlier
+    value never does. The entry is a correction when every name in exactly one of the values counts.
+    """
+    before, after = set(old["value"] or ()), set(new["value"] or ())
+    if before == after:
+        return None
+
+    def counts_as_correction(name: str) -> bool:
+        if name not in after or old["true_from"] is None:
+            return False
+        own = member_true_from(new, name)
+        return own is not None and own <= old["true_from"]
+
+    return CORRECTION if all(counts_as_correction(n) for n in before ^ after) else CHANGE
+
+
 def advance(previous: dict[str, dict[str, Any]], first_ready: bool, decided: dict[str, dict[str, Any]],
             build_time: str) -> tuple[dict[str, dict[str, Any]], list[tuple[str, str]]]:
     """The fields a ready build leaves and the (field, type) of each history entry it adds, in field order.
@@ -131,6 +157,8 @@ def advance(previous: dict[str, dict[str, Any]], first_ready: bool, decided: dic
             kind = INITIAL if new["value"] is not None else None
         elif name == EXECUTIVES:
             kind = executives_entry_type(old, new)
+        elif name == INVESTORS:
+            kind = investors_entry_type(old, new)
         else:
             kind = entry_type(old, new)
         if kind is not None:

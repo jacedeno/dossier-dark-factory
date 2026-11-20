@@ -31,7 +31,7 @@ from app.http import ApiError, validation
 from app.pages import KINDS, parse_date, parse_published
 from app.passwords import is_valid_hash
 from app.state import BuildRecord, Dossier, HistoryEntry, IdempotentRecord, State, User, email_key, empty_history
-from app.support import ALL_FIELDS, EXECUTIVES, FIELDS, TITLES
+from app.support import ALL_FIELDS, EXECUTIVES, FIELDS, INVESTORS, TITLES
 from app.timeline import CHANGE, CORRECTION, INITIAL, PageVersion, history_entry
 
 TRACK = "dossier"
@@ -255,12 +255,12 @@ def _v3_build(raw: Any, number: int, domain: str) -> BuildRecord:
 
 def _v3_history(raw: Any, builds: list[BuildRecord]) -> dict[str, list[HistoryEntry]]:
     raw = _object(raw, "history")
-    _require(set(raw) == set(ALL_FIELDS), "history must list the seven fields")
+    _require(set(raw) | {INVESTORS} == set(ALL_FIELDS), "history must list the dossier's fields")
     ready = {b.number for b in builds if b.ready}
     history = empty_history()
     for name in ALL_FIELDS:
         last = 0
-        for entry in _list(raw[name], f"history of {name}"):
+        for entry in _list(raw.get(name, []), f"history of {name}"):
             entry = _object(entry, "history entry")
             build = entry.get("build")
             _require(_is_int(build) and build in ready and build >= last, "history entries follow ready builds")

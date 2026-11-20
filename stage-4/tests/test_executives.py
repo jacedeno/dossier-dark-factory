@@ -47,7 +47,8 @@ def test_page_gives_one_candidate_per_title_and_name_with_the_first_sentence():
     assert executives[0].to_json(True) == {
         "title": "cfo", "value": "Ana Silva", "url": "https://acme-robotics.test/team",
         "excerpt": "Ana Silva is the CFO of Acme Robotics.", "provider": "nimble", "kind": "own",
-        "published_at": None, "retrieved_at": AT, "true_from": "2025-09-01", "learned_at": None, "selected": True}
+        "published_at": None, "retrieved_at": AT, "true_from": "2025-09-01", "learned_at": None,
+        "origin": "acme-robotics.test", "selected": True}
     assert [c.field for c in found if c.field != "executives"] == ["ceo"]
 
 
