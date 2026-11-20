@@ -131,8 +131,9 @@
       h("span", {}, "Learned ", data.learned_at ? formatMoment(data.learned_at) : h("span", { class: "muted" }, "unknown")));
   }
 
-  // "2 independent origins: a.test, b.test · Corroborated since 1 Mar 2026, 09:00 UTC", or nothing for a field
-  // with no value (stage-4.md "Origins").
+  // "2 independent origins: a.test, b.test · Corroborated · Two or more origins since 1 Mar 2026, 09:00 UTC", or
+  // nothing for a field with no value. "Since" counts every build since the value was selected, so it can be set
+  // while this build alone has one origin (stage-4.md "Origins").
   function originsLine(data) {
     if (data.value === null || data.value === undefined) return null;
     const origins = data.origins || [];
@@ -143,7 +144,8 @@
       h("span", { class: "dot", "aria-hidden": "true" }, " · "),
       data.corroborated ? h("span", { class: "pill pill-corroborated" }, "Corroborated")
         : h("span", { class: "muted" }, "Not corroborated"),
-      since ? h("span", {}, h("span", { class: "dot", "aria-hidden": "true" }, " · "), `Corroborated since ${formatMoment(since)}`) : null);
+      since ? h("span", {}, h("span", { class: "dot", "aria-hidden": "true" }, " · "),
+        `Two or more origins since ${formatMoment(since)}`) : null);
   }
 
   function formatHistoryValue(field, value) {

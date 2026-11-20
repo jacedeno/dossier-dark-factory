@@ -27,8 +27,8 @@ below). Leave a `*_BASE_URL` unset to use that provider's live endpoint; never s
 |---|---|
 | `PORT` | Port to listen on, default `8080` |
 | `NIMBLE_API_KEY`, `NIMBLE_BASE_URL` | Nimble credential and endpoint: search, research and rendered extracts |
-| `KERNEL_API_KEY`, `KERNEL_BASE_URL` | Kernel credential and endpoint: browser sessions that read pages as a browser shows them. Optional; without them every page is read through Nimble's rendered extract |
-| `TAVILY_API_KEY`, `TAVILY_BASE_URL` | Accepted; Tavily is not called |
+| `KERNEL_API_KEY`, `KERNEL_BASE_URL` | Kernel credential and endpoint: browser sessions that read pages as a browser shows them. Optional; without them every page is read through Nimble's rendered extract, and a rendered extract Nimble refuses is not read another way |
+| `TAVILY_API_KEY`, `TAVILY_BASE_URL` | Tavily credential and endpoint: a search Nimble refuses is made once through Tavily instead. Optional; without them a refused search finds nothing |
 | `BROWSERBASE_API_KEY`, `BROWSERBASE_BASE_URL` | Accepted; Browserbase is not called |
 
 ## Against the mock web
@@ -53,14 +53,21 @@ docker build -t dossier-stage-4 . && docker run --rm --network dossier -p 8080:8
   -e BROWSERBASE_API_KEY=local -e BROWSERBASE_BASE_URL=http://web:8080/browserbase dossier-stage-4
 ```
 
+## Budgets
+
+Every provider call reserves its cost before it is sent: a build spends at most 80 units, and the builds of
+a batch (`POST /batches`) together spend at most the batch's `budget_units`. A call a provider refuses
+costs nothing.
+
 ## State and restarts
 
-The state (accounts, tokens, dossiers with every build, history and the change feed, idempotency
-records and a set clock) is kept in SQLite under `/srv/data` on the container's own filesystem; no
+The state (accounts, tokens, dossiers with every build, history and the change feed, batches,
+idempotency records and a set clock) is kept in SQLite under `/srv/data` on the container's own filesystem; no
 volume is needed. Every change the service acknowledges is on disk before its response is sent, so the
 container may be stopped abruptly (`docker kill -s KILL <container>`) and started again
 (`docker start <container>`) and the service answers as before; a build the stop interrupted ends
-`failed` with the units it had spent. A new container starts empty. To restart a container after a
+`failed` with the units it had reserved, counted in its dossier and its batch, before the service reports
+healthy. A new container starts empty. To restart a container after a
 stop, run it without `--rm` (with `--rm`, Docker removes the container, and its state, when it stops).
 
 ## Unit tests
