@@ -1,4 +1,4 @@
-"""The JSON form of the state's parts, shared by the durable store and the stage-3 export (D-71, D-72).
+"""The JSON form of the state's parts, shared by the durable store and the state export (D-71, D-72).
 
 Pure functions: each ``*_json`` gives plain JSON values, each ``*_from_json`` reads them back. Readers
 assume the shape their writer gives; the import vets untrusted input before it reaches them.

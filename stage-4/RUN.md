@@ -1,20 +1,21 @@
-# Dossier, stage 3: run instructions
+# Dossier, stage 4: run instructions
 
-An HTTP service that researches companies by web domain and keeps a seven-field dossier for each
-(the six company facts and the executives): every value its evidence supports as candidates, one
-selected per field by a fixed rule, each value's history over time with a change feed, answers as
-the dossier stood at an earlier time, and the dossier, evidence and contested-field screens in a
-browser. Python 3.12, one process; the state is kept in SQLite on the container's own filesystem and
+An HTTP service that researches companies by web domain and keeps an eight-field dossier for each
+(the six company facts, the executives and the investors): every value its evidence supports as
+candidates, each with the independent origin behind it, one value selected per field by a fixed rule
+and whether two or more origins corroborate it, each value's history over time with a change feed,
+answers as the dossier stood at an earlier time, batches of companies researched under one shared
+budget, and the dossier, evidence and contested-field screens in a browser. Python 3.12, one process; the state is kept in SQLite on the container's own filesystem and
 survives a container restart. Every provider call goes through WebRouter (`web_router`).
 
 ## Build and start
 
-From this folder (`stage-3/`), one command builds the image and starts the service on port 8080:
+From this folder (`stage-4/`), one command builds the image and starts the service on port 8080:
 
 ```sh
-docker build -t dossier-stage-3 . && docker run --rm -p 8080:8080 -e PORT=8080 \
+docker build -t dossier-stage-4 . && docker run --rm -p 8080:8080 -e PORT=8080 \
   -e NIMBLE_API_KEY -e NIMBLE_BASE_URL -e TAVILY_API_KEY -e TAVILY_BASE_URL \
-  -e KERNEL_API_KEY -e KERNEL_BASE_URL -e BROWSERBASE_API_KEY -e BROWSERBASE_BASE_URL dossier-stage-3
+  -e KERNEL_API_KEY -e KERNEL_BASE_URL -e BROWSERBASE_API_KEY -e BROWSERBASE_BASE_URL dossier-stage-4
 ```
 
 The `-e NAME` flags pass the provider variables through from your shell; export them first (see
@@ -45,11 +46,11 @@ docker run --rm -d --name web --network dossier -e MOCK_ADMIN_TOKEN=local-admin 
 Then, from this folder, start the service on the same network:
 
 ```sh
-docker build -t dossier-stage-3 . && docker run --rm --network dossier -p 8080:8080 -e PORT=8080 \
+docker build -t dossier-stage-4 . && docker run --rm --network dossier -p 8080:8080 -e PORT=8080 \
   -e NIMBLE_API_KEY=local -e NIMBLE_BASE_URL=http://web:8080/nimble \
   -e TAVILY_API_KEY=local -e TAVILY_BASE_URL=http://web:8080/tavily \
   -e KERNEL_API_KEY=local -e KERNEL_BASE_URL=http://web:8080/kernel \
-  -e BROWSERBASE_API_KEY=local -e BROWSERBASE_BASE_URL=http://web:8080/browserbase dossier-stage-3
+  -e BROWSERBASE_API_KEY=local -e BROWSERBASE_BASE_URL=http://web:8080/browserbase dossier-stage-4
 ```
 
 ## State and restarts
