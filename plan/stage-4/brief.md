@@ -313,3 +313,10 @@ testable without the mock and can start right after WO-1.
   build reads nothing; the cost applies only under a Nimble search outage and stays inside the 80-unit
   and batch budgets. Delivery note 1 (a batch build reserves its research run first, so a tight batch
   budget is taken by the first builds) is within D-91 and recorded as a known gap, not a work order.
+- **D-100 (reviewer verdict c4e9b20, observation O-1).** No change. A refresh during a full Nimble and
+  Kernel outage with Tavily answering ends `ready` with every field `unknown`: its Tavily searches
+  succeed, so stage-1 §8 does not let it end `failed`, and the fields are those the obtained evidence
+  supports (none, since no browser-text reader answers). Ending it `failed` would contradict §8; skipping
+  the failover would need the build to know in advance that every reader is down. The specification
+  guarantees `ready` with full fields only while `nimble` answers. Recorded as a known gap in the
+  outcome. O-2 (first build after a Kernel outage starts) is the stage-3 D-41 design, also a known gap.
