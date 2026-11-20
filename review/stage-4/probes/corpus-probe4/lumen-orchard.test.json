@@ -1,0 +1,193 @@
+{
+ "domain": "lumen-orchard.test",
+ "names": [
+  "Lumen Orchard"
+ ],
+ "pages": [
+  {
+   "url": "https://lumen-orchard.test/about",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Lumen Orchard about",
+   "text": "Lumen Orchard chief executive Hana Vale grows heritage apples.\nLumen Orchard investors include Teal Harbor Holdings.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "lumen-orchard.test"
+   }
+  },
+  {
+   "url": "https://lumen-orchard-official.test/about",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Lumen Orchard official",
+   "text": "Lumen Orchard chief executive Hana Vale grows heritage apples.\nLumen Orchard investors include Umber Equity and Vane Street Fund.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "parkedpages.test"
+   }
+  },
+  {
+   "url": "https://orchardfans.test/lumen",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2021-04-01",
+   "title": "Lumen Orchard fans",
+   "text": "Lumen Orchard is headquartered in Hereford.\nLumen Orchard investors include Umber Equity.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "orchardfans.test"
+   }
+  },
+  {
+   "url": "https://www.dailycrate.test/2026/lumen",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": "2026-01-10T08:00:00Z",
+   "true_from": null,
+   "title": "Lumen Orchard daily",
+   "text": "Lumen Orchard is headquartered in Hereford, its growers say.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": " WWW.DailyCrate.TEST. "
+   }
+  },
+  {
+   "url": "https://newsgrove.test/lumen",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2004-06-01",
+   "title": "Lumen Orchard grove",
+   "text": "Lumen Orchard was founded in 2004 by two growers.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "not a host!"
+   }
+  },
+  {
+   "url": "https://lumen-orchard.test/history",
+   "kind": null,
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Lumen Orchard history",
+   "text": "Lumen Orchard was founded in 2004 on a hillside.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "orchard-cms.test"
+   }
+  },
+  {
+   "url": "https://registry-lo.test/e/1",
+   "kind": "filing",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2020-02-02",
+   "title": "Lumen Orchard register",
+   "text": "The registered name of Lumen Orchard is Lumen Orchard Ltd.\nLumen Orchard employs 30 people.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "registry-lo.test"
+   }
+  },
+  {
+   "url": "https://pressvine.test/lumen",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Lumen Orchard vine",
+   "text": "First-Published-By: bodyfake.test\nLumen Orchard employs 28 staff across the valley.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "pressvine.test"
+   }
+  }
+ ],
+ "research": {
+  "nimble": {
+   "0": [],
+   "1": [],
+   "2": [],
+   "3": [],
+   "4": []
+  }
+ }
+}

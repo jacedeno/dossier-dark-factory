@@ -1,0 +1,391 @@
+{
+ "domain": "quarry-lantern.test",
+ "names": [
+  "Quarry Lantern"
+ ],
+ "pages": [
+  {
+   "url": "https://quarry-lantern.test/about",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Quarry Lantern about",
+   "text": "Quarry Lantern chief executive Ines Moro restores old lamps.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "quarry-lantern.test"
+   }
+  },
+  {
+   "url": "https://copyone.test/ql",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Quarry Lantern one",
+   "text": "Quarry Lantern was founded in 1998 in a stone barn.",
+   "facts": {},
+   "lineage": {
+    "canonical": "https://wireroot.test/ql",
+    "first_published_by": null,
+    "registrant": "copyone.test"
+   }
+  },
+  {
+   "url": "https://copytwo.test/ql",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Quarry Lantern two",
+   "text": "Quarry Lantern was founded in 1998 beside a quarry.",
+   "facts": {},
+   "lineage": {
+    "canonical": "https://midtwo.test/ql",
+    "first_published_by": null,
+    "registrant": "copytwo.test"
+   }
+  },
+  {
+   "url": "https://copythree.test/ql",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Quarry Lantern three",
+   "text": "Quarry Lantern was founded in 1998 by a mason.",
+   "facts": {},
+   "lineage": {
+    "canonical": "https://h3a.test/ql",
+    "first_published_by": null,
+    "registrant": "copythree.test"
+   }
+  },
+  {
+   "url": "https://copyfour.test/ql",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Quarry Lantern four",
+   "text": "Quarry Lantern was founded in 1998 near the cliffs.",
+   "facts": {},
+   "lineage": {
+    "canonical": "https://h4a.test/ql",
+    "first_published_by": null,
+    "registrant": "copyfour.test"
+   }
+  },
+  {
+   "url": "https://copyfive.test/ql",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Quarry Lantern five",
+   "text": "Quarry Lantern was founded in 1998 with one kiln.",
+   "facts": {},
+   "lineage": {
+    "canonical": "https://gone.test/ql",
+    "first_published_by": null,
+    "registrant": "copyfive.test"
+   }
+  },
+  {
+   "url": "https://copysix.test/ql",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Quarry Lantern six",
+   "text": "Quarry Lantern was founded in 1998 in the old town.",
+   "facts": {},
+   "lineage": {
+    "canonical": "https://midok.test/ql",
+    "first_published_by": null,
+    "registrant": "copysix.test"
+   }
+  },
+  {
+   "url": "https://wireroot.test/ql",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": false,
+   "published_at": null,
+   "true_from": null,
+   "title": "archive",
+   "text": "Archive copy of a wire story.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "wireroot-media.test"
+   }
+  },
+  {
+   "url": "https://midtwo.test/ql",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": false,
+   "published_at": null,
+   "true_from": null,
+   "title": "archive",
+   "text": "Archive copy of a wire story.",
+   "facts": {},
+   "lineage": {
+    "canonical": "https://wireroot.test/ql",
+    "first_published_by": null,
+    "registrant": "midtwo.test"
+   }
+  },
+  {
+   "url": "https://h3a.test/ql",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": false,
+   "published_at": null,
+   "true_from": null,
+   "title": "archive",
+   "text": "Archive copy of a wire story.",
+   "facts": {},
+   "lineage": {
+    "canonical": "https://h3b.test/ql",
+    "first_published_by": null,
+    "registrant": "h3a.test"
+   }
+  },
+  {
+   "url": "https://h3b.test/ql",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": false,
+   "published_at": null,
+   "true_from": null,
+   "title": "archive",
+   "text": "Archive copy of a wire story.",
+   "facts": {},
+   "lineage": {
+    "canonical": "https://h3c.test/ql",
+    "first_published_by": null,
+    "registrant": "h3b.test"
+   }
+  },
+  {
+   "url": "https://h3c.test/ql",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": false,
+   "published_at": null,
+   "true_from": null,
+   "title": "archive",
+   "text": "Archive copy of a wire story.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "h3c-owner.test"
+   }
+  },
+  {
+   "url": "https://h4a.test/ql",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": false,
+   "published_at": null,
+   "true_from": null,
+   "title": "archive",
+   "text": "Archive copy of a wire story.",
+   "facts": {},
+   "lineage": {
+    "canonical": "https://h4b.test/ql",
+    "first_published_by": null,
+    "registrant": "h4a.test"
+   }
+  },
+  {
+   "url": "https://h4b.test/ql",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": false,
+   "published_at": null,
+   "true_from": null,
+   "title": "archive",
+   "text": "Archive copy of a wire story.",
+   "facts": {},
+   "lineage": {
+    "canonical": "https://h4c.test/ql",
+    "first_published_by": null,
+    "registrant": "h4b.test"
+   }
+  },
+  {
+   "url": "https://h4c.test/ql",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": false,
+   "published_at": null,
+   "true_from": null,
+   "title": "archive",
+   "text": "Archive copy of a wire story.",
+   "facts": {},
+   "lineage": {
+    "canonical": "https://h4d.test/ql",
+    "first_published_by": null,
+    "registrant": "h4c.test"
+   }
+  },
+  {
+   "url": "https://h4d.test/ql",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": false,
+   "published_at": null,
+   "true_from": null,
+   "title": "archive",
+   "text": "Archive copy of a wire story.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "h4d-owner.test"
+   }
+  },
+  {
+   "url": "https://midok.test/ql",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": false,
+   "published_at": null,
+   "true_from": null,
+   "title": "archive",
+   "text": "Archive copy of a wire story.",
+   "facts": {},
+   "lineage": {
+    "canonical": "https://vanished.test/ql",
+    "first_published_by": null,
+    "registrant": "midok-owner.test"
+   }
+  }
+ ],
+ "research": {
+  "nimble": {
+   "0": [],
+   "1": [],
+   "2": [],
+   "3": [],
+   "4": []
+  }
+ }
+}

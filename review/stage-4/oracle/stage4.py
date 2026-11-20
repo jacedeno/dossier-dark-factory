@@ -392,7 +392,7 @@ def corroborated_since_series(builds, start=None):
                 continue
             u, since = set(), None
             for j in range(hstart[f], k + 1):
-                u |= {c["origin"] for c in builds[j][1][f]["candidates"]
+                u |= {c.get("origin") for c in builds[j][1][f]["candidates"]
                       if _vkey(c["value"]) == _vkey(sel)}
                 if since is None and len(u) >= 2:
                     since = builds[j][0]
@@ -408,7 +408,7 @@ def corroborated_since_series(builds, start=None):
             for m in keys:
                 u, since = set(), None
                 for j in range(mstart[f][m], k + 1):
-                    u |= {c["origin"] for c in _member_cands(f, builds[j][1][f]["candidates"], m)}
+                    u |= {c.get("origin") for c in _member_cands(f, builds[j][1][f]["candidates"], m)}
                     if len(u) >= 2:
                         since = j
                         break

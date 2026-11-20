@@ -1,0 +1,215 @@
+{
+ "domain": "velvet-anchor.test",
+ "names": [
+  "Velvet Anchor"
+ ],
+ "pages": [
+  {
+   "url": "https://velvet-anchor.test/about",
+   "kind": "own",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Velvet Anchor about",
+   "text": "Velvet Anchor chief executive Ida Crane charters tall ships.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "velvet-anchor.test"
+   }
+  },
+  {
+   "url": "https://cyc-a.test/va",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Velvet Anchor a",
+   "text": "Velvet Anchor is headquartered in Whitby by the pier.",
+   "facts": {},
+   "lineage": {
+    "canonical": "https://cyc-b.test/va",
+    "first_published_by": null,
+    "registrant": "cyc-a-owner.test"
+   }
+  },
+  {
+   "url": "https://cyc-b.test/va",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Velvet Anchor b",
+   "text": "Velvet Anchor is headquartered in Whitby on the quay.",
+   "facts": {},
+   "lineage": {
+    "canonical": "https://cyc-a.test/va",
+    "first_published_by": null,
+    "registrant": "cyc-b-owner.test"
+   }
+  },
+  {
+   "url": "https://selfref.test/va",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Velvet Anchor self",
+   "text": "Velvet Anchor was founded in 2012 at the harbour.",
+   "facts": {},
+   "lineage": {
+    "canonical": "HTTPS://WWW.SELFREF.TEST:443/va#top",
+    "first_published_by": null,
+    "registrant": "selfref-owner.test"
+   }
+  },
+  {
+   "url": "https://slashy.test/va",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Velvet Anchor slash",
+   "text": "Velvet Anchor was founded in 2012 by a sailmaker.",
+   "facts": {},
+   "lineage": {
+    "canonical": "https://slashy.test/va/",
+    "first_published_by": null,
+    "registrant": "slashy-owner.test"
+   }
+  },
+  {
+   "url": "https://fpbcopy.test/va",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Velvet Anchor fpb",
+   "text": "Velvet Anchor was founded in 2012 with two boats.",
+   "facts": {},
+   "lineage": {
+    "canonical": "https://fpbcanon.test/va",
+    "first_published_by": "WWW.FPB-Source.test",
+    "registrant": "fpbcopy.test"
+   }
+  },
+  {
+   "url": "https://fpbcanon.test/va",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": false,
+   "published_at": null,
+   "true_from": null,
+   "title": "archive",
+   "text": "Archive copy of a wire story.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "fpbcanon-owner.test"
+   }
+  },
+  {
+   "url": "https://badcanon.test/va",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": null,
+   "title": "Velvet Anchor bad",
+   "text": "Velvet Anchor employs 60 people at sea.",
+   "facts": {},
+   "lineage": {
+    "canonical": "/va-original",
+    "first_published_by": null,
+    "registrant": "badcanon-owner.test"
+   }
+  },
+  {
+   "url": "https://anchorwire.test/va",
+   "kind": "news",
+   "epochs": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "searchable": true,
+   "published_at": null,
+   "true_from": "2025-02-02",
+   "title": "Velvet Anchor wire",
+   "text": "Velvet Anchor investors include Sorrel Ventures.",
+   "facts": {},
+   "lineage": {
+    "canonical": null,
+    "first_published_by": null,
+    "registrant": "anchorwire.test"
+   }
+  }
+ ],
+ "research": {
+  "nimble": {
+   "0": [],
+   "1": [],
+   "2": [],
+   "3": [],
+   "4": []
+  }
+ }
+}
