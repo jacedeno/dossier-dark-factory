@@ -301,4 +301,23 @@ def expected_from_log(calls, domain):
     cands = []
     for u, (prov, t) in browser.items():
         cands += O.page_candidates4(t, u, domain, fetch, provider=prov)
+    # D-39: a research claim whose cited page was not read in browser text becomes a candidate when its
+    # excerpt by itself supports one value (kind by the D-36 host fallback, published_at null, origin = host)
+    import appendix_a as A
+    seen = set()
+    for c in calls:
+        if c.get("status") != 200 or c["method"] != "research":
+            continue
+        for s in c.get("served") or []:
+            u, ex = s.get("url"), s.get("text") or ""
+            if not u or any(O.same_url(u, b) for b in browser):
+                continue
+            for f in SIX:
+                v = A.supported_value(ex, f, domain)
+                if v is None or (f, u, _vkey(v)) in seen:
+                    continue
+                seen.add((f, u, _vkey(v)))
+                kind = "own" if O.host_of(u) == O.norm_host(domain) else "aggregator"
+                cands.append({"field": f, "value": v, "url": u, "excerpt": collapse(ex).strip(), "provider": "nimble",
+                              "kind": kind, "published_at": None, "true_from": None, "origin": O.host_of(u)})
     return O.outcomes4(cands)

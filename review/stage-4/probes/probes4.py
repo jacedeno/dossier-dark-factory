@@ -611,11 +611,28 @@ def expected_reachable(corpus, d, research=True):
         EV.evidence_urls = keep
 
 
+BASELINE: dict = {}
+
+
+def _baseline(svc, mock, d):
+    """The same first build with no faults (same clock), for comparison."""
+    if d not in BASELINE:
+        token = fresh(svc, mock)
+        BASELINE[d] = build(svc, token, d, True)
+    return BASELINE[d]
+
+
+def _strip(fields):
+    return {f: {kk: v for kk, v in fd.items() if kk not in ("learned_at",)} for f, fd in fields.items()}
+
+
 def _fail_case(r, label, faults, research=True, doms=(FDOM, "larkspur-health.test"), mode="error"):
     svc, mock = Svc(), Mock()
     corpus = load_corpus(SAMPLE)
+    mock_corpus(SAMPLE)
     for d in doms:
-        token = fresh(svc, mock, SAMPLE if d == doms[0] else None)
+        base = _baseline(svc, mock, d)
+        token = fresh(svc, mock)
         set_faults(mock, faults, mode)
         t0 = time.monotonic()
         g = build(svc, token, d, True)
@@ -627,7 +644,16 @@ def _fail_case(r, label, faults, research=True, doms=(FDOM, "larkspur-health.tes
                 g["state"] == "ready" and g["spent_units"] == sum(c.get("cost", 0) for c in log)
                 and all(c.get("cost", 0) == 0 for c in refused), (g["state"], g["spent_units"], round(secs, 1)))
         exp = cs_first(expected_reachable(corpus, d, research), g["researched_at"])
-        score_all(r, label, g, d, exp, log)
+        vs = {f: (g["fields"][f]["status"], g["fields"][f]["value"], exp[f]["status"], exp[f]["value"]) for f in FIELDS8
+              if (g["fields"][f]["status"], O.value_key(f, g["fields"][f]["value"])) != (exp[f]["status"], O.value_key(f, exp[f]["value"]))}
+        r.check(f"{label} {d}: every field's status and value as the reachable evidence supports (F-82)", not vs, vs)
+        if research:
+            same = _strip(g["fields"]) == _strip(base["fields"])
+            r.check(f"{label} {d}: fields identical to the fault-free build (faulted provider not needed)", same,
+                    [f for f in FIELDS8 if _strip(g["fields"])[f] != _strip(base["fields"])[f]])
+        sc = S.score_dossier4(g, d, exp, S.browser_index(log))
+        r.check(f"{label} {d}: info, strict oracle score (candidate completeness is the cost metric's concern)", True,
+                {f: v["why"][:2] for f, v in sc.items() if not v["correct"]})
         cost, issues = S.build_checks4(log, d)
         r.check(f"{label} {d}: build checks", not [i for i in issues if "tavily" not in i], issues)
 
@@ -670,9 +696,13 @@ def e05(r, out):
     secs = time.monotonic() - t0
     set_faults(mock, ALL_DOWN, "none")
     st, h1 = get(svc, token, f"/dossiers/{FDOM}/history")
-    r.check("E-05 refresh with every provider answering 429: terminal within 10 s; if failed, fields and history kept",
-            secs <= 10.5 and (g1["state"] == "ready" or (g1["state"] == "failed" and g1["fields"] == g0["fields"] and h1 == h0)),
-            (g1["state"], round(secs, 1)))
+    log = mock.log()
+    n429 = sum(1 for c in log if c.get("status") == 429)
+    r.check("E-05 refresh with every provider answering 429 (429,429,429 then normal): terminal; if failed, fields and "
+            "history kept (D-44: 429 waiting is outside the time allowance)",
+            g1["state"] == "ready" or (g1["state"] == "failed" and g1["fields"] == g0["fields"] and h1 == h0),
+            (g1["state"], round(secs, 1), n429))
+    r.check(f"E-05 info: refresh under permanent rate_limit took {secs:.1f} s with {n429} refusals", True)
 
 
 def e06(r, out):
