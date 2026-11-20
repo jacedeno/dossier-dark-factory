@@ -1,4 +1,4 @@
-"""The browser screens (stage-2.md "Screens"; decisions D-49 to D-55).
+"""The browser screens (stage-2.md "Screens", stage-3.md "Executives"; decisions D-49 to D-55, D-74).
 
 One client-side application, plain HTML, CSS and JavaScript with no build step, served from
 ``app/static``. Every screen route answers the same HTML document; the script reads the path and
