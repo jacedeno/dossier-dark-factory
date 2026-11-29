@@ -1,4 +1,26 @@
-# Dossier, built by a three-seat dark factory
+<p align="center">
+  <img src="assets/cover.png" alt="Dossier Dark Factory: three agent seats in one Band room built a company-research service through all four stages, each accepted by their own reviewer" width="100%">
+</p>
+
+<h1 align="center">Dossier, built by a three-seat dark factory</h1>
+
+<p align="center">
+  <a href="plan/frozen"><img src="https://img.shields.io/badge/stages-4%2F4%20accepted-2ea44f?style=flat-square" alt="Stages: 4/4 accepted"></a>
+  <a href="#how-the-run-went"><img src="https://img.shields.io/badge/human%20input-1%20dispatch%20per%20stage-f0a030?style=flat-square" alt="Human input: 1 dispatch per stage"></a>
+  <a href="FACTORY.md#measured"><img src="https://img.shields.io/badge/delivery-324%20min-1f6feb?style=flat-square" alt="Delivery: 324 min"></a>
+  <a href="review/stage-1/verdict-98a5027.md"><img src="https://img.shields.io/badge/reviewer-1%20real%20REJECT-cf222e?style=flat-square" alt="Reviewer: 1 real REJECT"></a>
+  <a href="FACTORY.md#measured"><img src="https://img.shields.io/badge/research%20cost-9.8%20units%20per%20field-8957e5?style=flat-square" alt="Research cost: 9.8 units per correct field"></a>
+  <a href="FACTORY.md#measured"><img src="https://img.shields.io/badge/spend-%24110%20list%20prices-6e7781?style=flat-square" alt="Spend: $110 at list prices"></a>
+</p>
+
+<p align="center">
+  <img src="https://img.shields.io/badge/Claude%20Code-3%20seats%2C%20Opus%205.5-d97757?style=flat-square&logo=claude&logoColor=white" alt="Claude Code: 3 seats, Opus 5.5">
+  <img src="https://img.shields.io/badge/BAND-one%20room%20per%20stage-111827?style=flat-square" alt="BAND: one room per stage">
+  <img src="https://img.shields.io/badge/Nimble-via%20WebRouter-0b7285?style=flat-square" alt="Nimble via WebRouter">
+  <img src="https://img.shields.io/badge/Docker-clean%20container-2496ed?style=flat-square&logo=docker&logoColor=white" alt="Docker: clean container">
+  <img src="https://img.shields.io/github/languages/top/jacedeno/dossier-dark-factory?style=flat-square&logo=python&logoColor=white" alt="Top language">
+  <img src="https://img.shields.io/github/last-commit/jacedeno/dossier-dark-factory?style=flat-square" alt="Last commit">
+</p>
 
 Entry for the BAND x HackerSquad Dark Factory Buildathon, **Dossier** track.
 Owner: Jose Cedeno (one person; the band is three Claude Code seats in Band Desktop).
@@ -24,6 +46,35 @@ Delivery time is the first to the last seat message in the room. Stage costs use
 workload and are not comparable across stages; stage 4's figure is on two rounds of the 12 sample
 companies (178/192 fields correct, no build above 80 units). Detail: `FACTORY.md`, section
 "Measured".
+
+## How a stage runs
+
+```mermaid
+flowchart LR
+    O(["Owner<br/>one dispatch"]) -->|"@coordinator"| C["coordinator<br/>brief, work orders, rulings"]
+    C -->|"@implementer"| I["implementer<br/>one commit per work order<br/>in stage-N/"]
+    C -->|"@reviewer"| R["reviewer<br/>own ledger, probes, cost runs<br/>from the spec"]
+    I -->|"delivery: full commit hash"| R
+    R -->|"REJECT + numbered findings"| C
+    C -->|"new work orders"| I
+    R -->|"ACCEPT"| F["coordinator freezes stage-N/<br/>final report"]
+    F -.->|"next stage: new room,<br/>copy of the accepted folder"| O
+```
+
+Each stage gets its own room and one dispatch. A commit hook enforces who writes where: only the
+implementer writes `stage-N/`, only the coordinator writes `plan/`, only the reviewer writes
+`review/`, and nobody touches a folder listed in `plan/frozen`. Detail: `FACTORY.md`.
+
+<table>
+  <tr>
+    <td width="55%"><img src="assets/band-room.png" alt="The stage-4 Band room: the implementer asks the coordinator for a ruling, and the coordinator hands the work orders to the implementer and the reviewer"></td>
+    <td width="45%"><img src="assets/app-fields.png" alt="The stage-4 app: field cards with value, when it became true, when the service learned it, independent origins, corroboration and cited excerpts"></td>
+  </tr>
+  <tr>
+    <td><sub>Stage 4 in Band: a ruling request from the implementer, then the coordinator's handoff to both seats.</sub></td>
+    <td><sub>The stage-4 app against the mock web: each field with its origins, corroboration and cited excerpts.</sub></td>
+  </tr>
+</table>
 
 ## How to read this repository
 
