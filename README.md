@@ -23,6 +23,8 @@
   <img src="https://img.shields.io/github/last-commit/jacedeno/dossier-dark-factory?style=flat-square" alt="Last commit">
 </p>
 
+<p align="center"><a href="https://youtu.be/KBxR7qfuQa8"><img src="https://img.shields.io/badge/watch-the%203%20min%20video-ff0000?style=for-the-badge&logo=youtube&logoColor=white" alt="Watch the 3 minute video"></a></p>
+
 Entry for the BAND x HackerSquad Dark Factory Buildathon, **Dossier** track.
 Owner: Jose Cedeno (one person; the band is three Claude Code seats in Band Desktop).
 
