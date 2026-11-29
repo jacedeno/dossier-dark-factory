@@ -19,6 +19,7 @@
   <img src="https://img.shields.io/badge/Nimble-via%20WebRouter-0b7285?style=flat-square" alt="Nimble via WebRouter">
   <img src="https://img.shields.io/badge/Docker-clean%20container-2496ed?style=flat-square&logo=docker&logoColor=white" alt="Docker: clean container">
   <img src="https://img.shields.io/github/languages/top/jacedeno/dossier-dark-factory?style=flat-square&logo=python&logoColor=white" alt="Top language">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/jacedeno/dossier-dark-factory?style=flat-square" alt="License"></a>
   <img src="https://img.shields.io/github/last-commit/jacedeno/dossier-dark-factory?style=flat-square" alt="Last commit">
 </p>
 
@@ -111,3 +112,7 @@ and CTO, contested the funding total, and left the CEO, headcount and investors 
 why it came out thin: the placeholder Kernel key makes the first build plan the browser path, the
 browser call is refused, and the 80-unit allowance goes on searches without reading the original
 pages (stage-4 known gap O-2). The file is saved verbatim, as the guide requires.
+
+## License
+
+[MIT](LICENSE)
